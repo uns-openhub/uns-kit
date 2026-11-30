@@ -14,3 +14,5 @@ The v1 inspector takes a canonical instance directory and the JSON declaration a
 | `metadataTables` | Exact names of auxiliary tables whose contents may be discarded. Every table belongs to exactly one of the two lists. |
 
 The receipt identifies the declaration, schema and database checksums, file identities, size and acknowledged record count. It contains no payloads. A command exits unsuccessfully when evidence is incomplete. See `tests/test_closed_journal.py` for a complete second service using a shipping ledger and retry table.
+
+An optional `emptyJournalBaseIndexes` array lists the reviewed non-unique index names. An empty record table may have additional non-unique indexes when the original schema digest still matches after excluding those additions. The inspector still verifies all declared checks, journal ownership, integrity and sidecars. The receipt records the observed full schema digest.
