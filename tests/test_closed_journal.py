@@ -70,6 +70,24 @@ class ShippingJournalTest(unittest.TestCase):
         self.change("CREATE TABLE more(payload BLOB)")
         with self.assertRaisesRegex(ValueError, "schema"): self.inspect()
 
+    def test_optional_extra_index_only_on_empty_journal(self):
+        self.spec["emptyJournalBaseIndexes"] = []
+        self.change("CREATE INDEX label_lookup ON label(code)")
+        with self.assertRaisesRegex(ValueError, "empty journal"): self.inspect()
+        self.change("DELETE FROM deliveries")
+        self.assertEqual(self.inspect()["confirmed"], 0)
+        self.change("INSERT INTO retries VALUES(4)")
+        with self.assertRaisesRegex(ValueError, "unacknowledged"): self.inspect()
+
+    def test_new_constraints_and_tables_are_not_performance_indexes(self):
+        self.spec["emptyJournalBaseIndexes"] = []
+        self.change("DELETE FROM deliveries")
+        self.change("CREATE UNIQUE INDEX new_constraint ON label(code)")
+        with self.assertRaisesRegex(ValueError, "schema"): self.inspect()
+        self.change("DROP INDEX new_constraint")
+        self.change("CREATE TABLE outstanding(ticket INTEGER)")
+        with self.assertRaisesRegex(ValueError, "schema"): self.inspect()
+
     def test_sidecars(self):
         for suffix in ("-wal","-shm","-journal"):
             extra = Path(str(self.file)+suffix)

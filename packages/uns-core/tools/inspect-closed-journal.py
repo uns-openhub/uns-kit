@@ -32,7 +32,7 @@ def identifier(name):
 
 
 def inspect(root, spec):
-    require(set(spec) == {"protocol", "directory", "database", "owner", "userVersion",
+    require(set(spec) - {"emptyJournalBaseIndexes"} == {"protocol", "directory", "database", "owner", "userVersion",
                           "schemaSha256", "records", "checks", "metadataTables"} and spec["protocol"] == 1,
             "Unsupported journal declaration.")
     directory = spec["directory"]
@@ -57,7 +57,18 @@ def inspect(root, spec):
         require(db.execute("PRAGMA user_version").fetchone()[0] == spec["userVersion"], "Unknown journal version.")
         schema = db.execute("SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY type,name").fetchall()
         digest = hashlib.sha256(json.dumps(schema, separators=(",", ":")).encode()).hexdigest()
-        require(digest == spec["schemaSha256"], "Unknown journal schema.")
+        base_indexes = spec.get("emptyJournalBaseIndexes", [])
+        require(isinstance(base_indexes, list) and len(base_indexes) <= 64 and
+                all(isinstance(i, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", i) for i in base_indexes),
+                "Invalid base journal indexes.")
+        index_variant = digest != spec["schemaSha256"]
+        if index_variant:
+            # Remove only supplementary, non-unique performance indexes. The
+            # reviewed DDL for tables, triggers, constraints and original indexes must still match exactly.
+            base_schema = [row for row in schema if not (row[0] == "index" and row[1] not in base_indexes and
+                                                          (row[3] or "").upper().startswith("CREATE INDEX "))]
+            base_digest = hashlib.sha256(json.dumps(base_schema, separators=(",", ":")).encode()).hexdigest()
+            require("emptyJournalBaseIndexes" in spec and base_digest == spec["schemaSha256"], "Unknown journal schema.")
         require(db.execute("PRAGMA quick_check(1)").fetchone() == ("ok",), "Journal integrity check failed.")
         tables = {name for kind, name, _, sql in schema if kind == "table" and sql and sql.startswith("CREATE TABLE ")}
         metadata = spec["metadataTables"]
@@ -77,7 +88,8 @@ def inspect(root, spec):
             require(db.execute("SELECT 1 FROM " + identifier(table) + where + " LIMIT 1",
                                list(rules.values())).fetchone() is None,
                     "Journal contains pending, uncertain or unacknowledged work.")
-        records = db.execute("SELECT count(*) FROM " + identifier(spec["records"])).fetchone()[0]
+        records = db.execute("SELECT count(*) FROM " + identifier(spec["records"]) + " NOT INDEXED").fetchone()[0]
+        require(not index_variant or records == 0, "Only an empty journal can use the supplementary index rule.")
     with dbfile.open("rb") as stream:
         sha = hashlib.file_digest(stream, "sha256").hexdigest() if hasattr(hashlib, "file_digest") else hashlib.sha256(stream.read()).hexdigest()
     require(initial == [signature(p) for p in (dbfile, owner)] and set(os.listdir(folder)) == set(names),
