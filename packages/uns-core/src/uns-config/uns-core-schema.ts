@@ -33,6 +33,19 @@ const mqttConnectPropertiesSchema = z
 
 const loggingLevelSchema = z.enum(["error", "warn", "info", "http", "verbose", "debug", "silly"]);
 
+const backupPath = z.string().regex(/^(?:state|data)(?:\/[A-Za-z0-9][A-Za-z0-9._-]{0,127})+$/);
+const backupPathFrom = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/);
+const backupFile = z.object({
+  kind: z.enum(["file", "sqlite"]),
+  required: z.boolean(),
+}).strict();
+const backupSchema = z.object({
+  files: z.array(z.union([
+    backupFile.extend({path: backupPath}),
+    backupFile.extend({pathFrom: backupPathFrom}),
+  ])).max(32),
+}).strict().describe("Additional instance data for portable backup and restore, relative to the instance directory.");
+
 const supervisorSchema = z
   .object({
     enabled: z.boolean().default(false).describe("Enable controller/PM2 supervisor handling for this RTT instance."),
@@ -111,6 +124,7 @@ export const unsCoreSchema = z
         handover: z.boolean().default(true),
         handoverProtocol: z.enum(["correlated-v1", "correlated-v2"]).optional().describe("Opt-in controller-correlated MQTT handover protocol."),
         supervisor: supervisorSchema.optional(),
+        backup: backupSchema.optional(),
         jwksWellKnownUrl: z.string().url().optional(),
         kidWellKnownUrl: z.string().url().optional(),
         env: z.enum(["dev", "staging", "test", "prod"]).default("dev"),

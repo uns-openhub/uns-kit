@@ -243,6 +243,22 @@ secret_value_schema = any_of(
 
 _mqtt_protocol_schema = enum_schema(["mqtt", "mqtts", "ws", "wss", "tcp", "ssl"])
 
+def backup_file_schema(selector: str, pattern: str) -> JsonSchema:
+    return strict_object(
+        {"kind": string_schema(enum=["file", "sqlite"]), "required": boolean_schema(),
+         selector: {"type": "string", "pattern": pattern}},
+        required=["kind", "required", selector],
+    )
+
+
+_backup_schema = strict_object(
+    {"files": {"type": "array", "maxItems": 32, "items": {"oneOf": [
+        backup_file_schema("path", r"^(?:state|data)(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,127})+$"),
+        backup_file_schema("pathFrom", r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$"),
+    ]}}}, required=["files"],
+)
+
+
 _supervisor_schema = strict_object(
     {
         "enabled": boolean_schema(
@@ -361,6 +377,7 @@ base_config_schema = {
                     ),
                     "handover": boolean_schema(default=True),
                     "supervisor": _supervisor_schema,
+                    "backup": _backup_schema,
                     "jwksWellKnownUrl": string_schema(fmt="uri"),
                     "kidWellKnownUrl": string_schema(fmt="uri"),
                     "env": enum_schema(["dev", "staging", "test", "prod"], default="dev"),
