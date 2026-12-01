@@ -234,3 +234,25 @@ real parser, paths, time conversion and units:
 Also test absent/ambiguous overlap and delayed input. A successful bounded test
 proves that case; it does not prove arbitrary broker ordering, replay of missing
 QoS0 messages, crash durability, archive commits or universal exactly-once MQTT.
+
+### Persistent MQTT 5 subscriber
+
+TypeScript services can import `DurableMqttInput` from
+`@uns-kit/core/uns-mqtt/durable-input.js`. Pass a resolved MQTT channel,
+a unique stable client ID, a positive session expiry in seconds, and the topic filters.
+The asynchronous `admit(topic, payload)` callback must resolve after the
+service has synced its durable input, and reject on failure. The SDK controls
+PUBACK on the subscriber connection. A producer's PUBACK confirms broker acceptance.
+
+Call `open()` for commissioning and `close()` to disconnect while retaining
+the subscription. Persist the receiver's `checkpoint` when commissioning succeeds.
+For a restart or handover, compare the checkpoint and call `open(true)`.
+The receiver requires the broker to resume the session. A missing session or a
+different owner requires reconciliation. Set the broker's persistence, queue
+limits and expiry for the intended offline window, and publish measurements at QoS 1.
+The application must handle redelivery, including a crash after a durable write
+and before PUBACK.
+
+A package with optional persistent input can declare `unsDatahub.queuedHandoverOverride`.
+Its `whenPresent` array names the configuration path selecting its `capability`.
+The base `queuedHandover` declaration applies when the path is absent or null.

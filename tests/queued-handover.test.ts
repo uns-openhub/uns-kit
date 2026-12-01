@@ -22,6 +22,7 @@ import {
   queuedHandoverEvidenceSchema,
   queuedHandoverResponseSchema,
   queuedHandoverTargetLaunch,
+  readQueuedHandoverCapability,
   readQueuedHandoverState,
 } from "../packages/uns-core/src/runtime/queued-handover.js";
 import { MqttPublishQueue } from "../packages/uns-core/src/uns-mqtt/publish-queue.js";
@@ -1023,3 +1024,16 @@ it.skipIf(!process.env["UNS_QUEUED_HANDOVER_MQTT_TEST_URL"])(
   },
   15_000,
 );
+
+
+it("selects the installed boundary from the reviewed instance configuration", () => {
+  const root = temp();
+  const gap = {protocolVersion: 1, inputBoundary: "mqtt-qos0-gap-v1"};
+  const durable = {protocolVersion: 1, inputBoundary: "durable-replay-v1"};
+  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({unsDatahub: {
+    queuedHandover: gap, queuedHandoverOverride: {whenPresent: ["input", "durable"], capability: durable},
+  }}));
+  expect(readQueuedHandoverCapability(root)).toEqual(gap);
+  expect(readQueuedHandoverCapability(root, {input: {durable: null}})).toEqual(gap);
+  expect(readQueuedHandoverCapability(root, {input: {durable: {clientId: "test"}}})).toEqual(durable);
+});
