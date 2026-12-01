@@ -85,7 +85,11 @@ export function queuedHandoverRetainedStoreIdentity(binding: StoreBinding): stri
 }
 
 export const queuedHandoverCapabilitySchema = z.strictObject({ protocolVersion: z.literal(1), inputBoundary: boundary });
-export function readQueuedHandoverCapability(packageRoot: string): z.infer<typeof queuedHandoverCapabilitySchema> | undefined {
+const conditionalBoundary = z.strictObject({
+  whenPresent: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/)).min(1).max(8),
+  capability: queuedHandoverCapabilitySchema,
+});
+export function readQueuedHandoverCapability(packageRoot: string, configuration?: unknown): z.infer<typeof queuedHandoverCapabilitySchema> | undefined {
   const file = path.join(packageRoot, "package.json");
   let fd: number;
   try {
@@ -106,7 +110,17 @@ export function readQueuedHandoverCapability(packageRoot: string): z.infer<typeo
       length += read;
     }
     if (length > maximum) throw Error("Unsafe queued handover package declaration");
-    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, length)))?.unsDatahub?.queuedHandover;
+    const descriptor = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, length)))?.unsDatahub;
+    const value = descriptor?.queuedHandover;
+    if (value && descriptor.queuedHandoverOverride && configuration) {
+      const rule = conditionalBoundary.parse(descriptor.queuedHandoverOverride);
+      let selected: unknown = configuration;
+      for (const key of rule.whenPresent) {
+        if (!selected || typeof selected !== "object" || !Object.hasOwn(selected, key)) return queuedHandoverCapabilitySchema.parse(value);
+        selected = (selected as Record<string, unknown>)[key];
+      }
+      if (selected != null) return rule.capability;
+    }
     return value === undefined ? undefined : queuedHandoverCapabilitySchema.parse(value);
   } finally {
     fs.closeSync(fd);
