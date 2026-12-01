@@ -137,3 +137,5 @@ Projects scaffolded from uns-kit include a local `AGENTS.md` with pointers for A
 ## License
 
 MIT © Aljoša Vister
+
+See [Portable backup of declared instance data](docs/portable-backup.md) for configuration and examples.

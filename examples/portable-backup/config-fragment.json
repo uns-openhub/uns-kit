@@ -1,0 +1,11 @@
+{
+  "uns": {
+    "backup": {
+      "files": [
+        {"kind": "file", "path": "data/checkpoint.json", "required": false},
+        {"kind": "sqlite", "pathFrom": "processing.queuePath", "required": true}
+      ]
+    }
+  },
+  "processing": {"queuePath": "state/jobs.sqlite3"}
+}

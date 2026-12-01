@@ -30,6 +30,18 @@ export interface ProjectAppConfig {
             /** Minimum time between controller supervisor restart attempts for this instance. */
             restartCooldownMs?: number;
         } | undefined;
+        /** Additional instance data for portable backup and restore, relative to the instance directory. */
+        backup?: {
+            files: ({
+                kind: "file" | "sqlite";
+                required: boolean;
+                path: string;
+            } | {
+                kind: "file" | "sqlite";
+                required: boolean;
+                pathFrom: string;
+            })[];
+        } | undefined;
         jwksWellKnownUrl?: string | undefined;
         kidWellKnownUrl?: string | undefined;
         env?: "dev" | "staging" | "test" | "prod";

@@ -101,6 +101,8 @@ describe("Zod 4 config contracts", () => {
     expect((props.input.properties as Record<string, JsonSchema>).publishQueue).toBeUndefined();
     expect((props.infra.properties as Record<string, JsonSchema>).publishQueue).toBeUndefined();
     delete (props.output.properties as Record<string, JsonSchema>).publishQueue;
+    expect(props.uns.required ?? []).not.toContain("backup");
+    delete (props.uns.properties as Record<string, JsonSchema>).backup;
     const handover = (props.uns.properties as Record<string, JsonSchema>).handoverProtocol;
     expect(handover.enum).toEqual(["correlated-v1", "correlated-v2"]);
     delete handover.enum;
@@ -265,3 +267,12 @@ function canonicalContract(input: JsonSchema, document: JsonSchema, stack = new 
   }
   return result;
 }
+
+it("accepts explicit backup entries and rejects ambiguous or escaping selectors", () => {
+  const policy = unsCoreSchema.shape.uns.shape.backup;
+  const entry = {kind: "sqlite", required: true, pathFrom: "processing.queuePath"};
+  expect(policy.safeParse({files: [entry, {kind:"file", required:false, path:"data/checkpoint.json"}]}).success).toBe(true);
+  for (const invalid of [{...entry,path:"state/jobs.db"}, {...entry,pathFrom:"../outside"}, {kind:"file",required:true,path:"state/../config.json"}]) {
+    expect(policy.safeParse({files:[invalid]}).success).toBe(false);
+  }
+});
