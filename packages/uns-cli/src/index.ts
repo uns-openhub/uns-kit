@@ -625,35 +625,32 @@ type ApplyAzureDevopsConfigResult = {
   repositoryUrlMessage?: string;
 };
 
-function setPackageScript(scripts: Record<string, string>, name: string, command: string): boolean {
-  if (scripts[name] === command) {
-    return false;
+const referenceScripts = {
+  "sync-uns-schema": "node ./node_modules/@uns-kit/core/dist/tools/sync-uns-schema.js",
+  "sync-uns-metadata": "node ./node_modules/@uns-kit/core/dist/tools/sync-uns-metadata.js",
+};
+const configSchemaTool = "node_modules/@uns-kit/core/dist/tools/generate-config-schema.js";
+const configSchemaCommand = `node ./${configSchemaTool}`;
+
+function addMissingScripts(scripts: Record<string, string>, defaults: Record<string, string>): string[] {
+  const added: string[] = [];
+  for (const [name, command] of Object.entries(defaults)) {
+    if (!Object.hasOwn(scripts, name)) {
+      scripts[name] = command;
+      added.push(name);
+    } else if (scripts[name] !== command) {
+      console.log(`  Preserved custom script: ${name}`);
+    }
   }
-
-  scripts[name] = command;
-  return true;
+  return added;
 }
 
-function ensureUnsReferenceScripts(scripts: Record<string, string>): boolean {
-  const schemaChanged = setPackageScript(
-    scripts,
-    "sync-uns-schema",
-    "node ./node_modules/@uns-kit/core/dist/tools/sync-uns-schema.js",
-  );
-  const metadataChanged = setPackageScript(
-    scripts,
-    "sync-uns-metadata",
-    "node ./node_modules/@uns-kit/core/dist/tools/sync-uns-metadata.js",
-  );
-  return schemaChanged || metadataChanged;
-}
-
-const OBSOLETE_SCRIPTS = [
-  "generate-uns-dictionary",
-  "generate-uns-measurements",
-  "generate-uns-reference",
-  "generate-uns-metadata",
-] as const;
+const obsoleteScripts: Record<string, string> = {
+  "generate-uns-dictionary": "node ./node_modules/@uns-kit/core/dist/tools/generate-uns-dictionary.js --input uns-dictionary.json --output src/uns/uns-dictionary.generated.ts",
+  "generate-uns-measurements": "node ./node_modules/@uns-kit/core/dist/tools/generate-uns-measurements.js --input uns-measurements.json --output src/uns/uns-measurements.generated.ts",
+  "generate-uns-reference": "pnpm generate-uns-dictionary && pnpm generate-uns-measurements",
+  "generate-uns-metadata": "node ./node_modules/@uns-kit/core/dist/tools/refresh-uns.js",
+};
 
 const AGENT_MIGRATION_START = "<!-- uns-kit:migrations:start -->";
 const AGENT_MIGRATION_END = "<!-- uns-kit:migrations:end -->";
@@ -1092,7 +1089,7 @@ async function configureCodegen(targetPath?: string, options: ConfigureTemplateO
   }
 
   const scripts = (pkg.scripts ??= {});
-  if (!scripts["generate-codegen"]) {
+  if (!Object.hasOwn(scripts, "generate-codegen")) {
     scripts["generate-codegen"] = "graphql-code-generator --config codegen.ts";
     pkgChanged = true;
   }
@@ -1191,7 +1188,7 @@ async function configureUnsReference(targetPath?: string, options: ConfigureTemp
 
   const pkg = JSON.parse(pkgRaw) as PackageJson;
   const scripts = (pkg.scripts ??= {});
-  const pkgChanged = ensureUnsReferenceScripts(scripts);
+  const pkgChanged = addMissingScripts(scripts, referenceScripts).length > 0;
 
   if (pkgChanged) {
     await writeFile(packagePath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
@@ -1217,26 +1214,31 @@ async function upgradeProject(targetPath?: string): Promise<void> {
 
   const pkg = JSON.parse(pkgRaw) as PackageJson;
   const scripts = (pkg.scripts ??= {});
-  let changed = false;
   const addonMetadataChanged = ensureUnsDatahubAddonMetadata(pkg);
-  changed = addonMetadataChanged || changed;
-
+  const legacyNames = Object.keys(obsoleteScripts);
+  // A project hook can invoke an old alias, which can invoke other aliases.
+  const usesLegacyAlias = Object.entries(scripts).some(([name, command]) =>
+    obsoleteScripts[name] !== command && legacyNames.some(alias => command.includes(alias)),
+  );
   const removed: string[] = [];
-  for (const name of OBSOLETE_SCRIPTS) {
-    if (scripts[name] !== undefined) {
-      delete scripts[name];
-      removed.push(name);
-      changed = true;
+  if (!usesLegacyAlias) {
+    for (const name of legacyNames) {
+      if (scripts[name] === obsoleteScripts[name]) {
+        delete scripts[name];
+        removed.push(name);
+      }
     }
   }
 
-  const syncScriptsChanged = ensureUnsReferenceScripts(scripts);
-  changed = syncScriptsChanged || changed;
-
+  const added = addMissingScripts(scripts, { "generate-config-schema": configSchemaCommand, ...referenceScripts });
+  if (scripts["generate-config-schema"] === configSchemaCommand &&
+      existsSync(path.join(targetDir, "node_modules/@uns-kit/core/package.json")) &&
+      !existsSync(path.join(targetDir, configSchemaTool))) {
+    console.warn("  The installed @uns-kit/core lacks generate-config-schema.js. Install a compatible core before running the script.");
+  }
   const agentGuidanceResult = await ensureAgentMigrationGuidance(targetDir);
-  changed = agentGuidanceResult !== "unchanged" || changed;
-
-  if (removed.length > 0 || syncScriptsChanged || addonMetadataChanged) {
+  const manifestChanged = removed.length > 0 || added.length > 0 || addonMetadataChanged;
+  if (manifestChanged) {
     await writeFile(packagePath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
   }
 
@@ -1247,11 +1249,7 @@ async function upgradeProject(targetPath?: string): Promise<void> {
       console.log(`    - ${name}`);
     }
   }
-  if (syncScriptsChanged) {
-    console.log("  Added/updated: sync-uns-schema, sync-uns-metadata");
-  } else {
-    console.log("  Ensured: sync-uns-schema, sync-uns-metadata");
-  }
+  if (added.length) console.log(`  Added scripts: ${added.join(", ")}`);
   if (addonMetadataChanged) {
     console.log("  Added: package.json unsDatahub add-on metadata");
   } else {
@@ -1264,7 +1262,7 @@ async function upgradeProject(targetPath?: string): Promise<void> {
   } else {
     console.log("  Ensured version-bounded migration guidance in AGENTS.md.");
   }
-  if (!changed) {
+  if (!manifestChanged && agentGuidanceResult === "unchanged") {
     console.log("  Already up to date.");
   }
 }

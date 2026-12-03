@@ -37,6 +37,9 @@ describe("uns-kit upgrade", () => {
     expect(countOccurrences(firstAgents, "<!-- uns-kit:migrations:start -->")).toBe(1);
     expect(countOccurrences(firstAgents, "<!-- uns-kit:migrations:end -->")).toBe(1);
     const firstPackage = JSON.parse(await readFile(path.join(targetDir, "package.json"), "utf8"));
+    expect(firstPackage.scripts["generate-config-schema"]).toBe("node ./node_modules/@uns-kit/core/dist/tools/generate-config-schema.js");
+    expect(firstPackage.scripts["generate-codegen"]).toBeUndefined();
+    expect(firstPackage.dependencies).toEqual({ "@uns-kit/core": "2.0.70" });
     expect(firstPackage.unsDatahub).toEqual({
       schemaVersion: 1,
       kind: "addon",
@@ -50,6 +53,39 @@ describe("uns-kit upgrade", () => {
     expect(secondAgents).toBe(firstAgents);
     const secondPackage = JSON.parse(await readFile(path.join(targetDir, "package.json"), "utf8"));
     expect(secondPackage).toEqual(firstPackage);
+  });
+
+  it("preserves custom scripts including legacy names and aliases invoked by project hooks", async () => {
+    const scripts = {
+      "generate-config-schema": "node bin/local-schema.js",
+      "sync-uns-schema": "",
+      "sync-uns-metadata": "node bin/local-metadata.js",
+      "generate-uns-reference": "node bin/export-all.js",
+      "generate-uns-metadata": "node ./node_modules/@uns-kit/core/dist/tools/refresh-uns.js",
+      postbuild: "pnpm run generate-uns-metadata",
+    };
+    const dir = await makeProject({ scripts });
+    expect(runTsCli(dir, ["upgrade"]).status).toBe(0);
+    const manifest = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
+    expect(manifest.scripts).toEqual(scripts);
+  });
+
+  it("removes only unreferenced stock legacy commands and configures GraphQL on request", async () => {
+    const dir = await makeProject({ scripts: {
+      "generate-uns-metadata": "node ./node_modules/@uns-kit/core/dist/tools/refresh-uns.js",
+      "generate-uns-dictionary": "node bin/custom-dictionary.js",
+    } });
+    expect(runTsCli(dir, ["upgrade"]).status).toBe(0);
+    const readManifest = async () => JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
+    const before = await readManifest();
+    expect(before.scripts["generate-uns-metadata"]).toBeUndefined();
+    expect(before.scripts["generate-uns-dictionary"]).toBe("node bin/custom-dictionary.js");
+    expect(before.devDependencies).toBeUndefined();
+    expect(runTsCli(dir, ["configure-codegen"]).status).toBe(0);
+    const after = await readManifest();
+    expect(after.scripts["generate-codegen"]).toContain("codegen.ts");
+    expect(after.devDependencies["@graphql-codegen/cli"]).toBeTruthy();
+    expect(await readFile(path.join(dir, "codegen.ts"), "utf8")).toContain("CodegenConfig");
   });
 
   it("creates AGENTS.md when an existing project does not have one", async () => {
@@ -90,7 +126,7 @@ function runTsCli(cwd: string, args: string[]) {
   });
 }
 
-async function makeProject(options: { agents?: string; unsDatahub?: Record<string, unknown> }): Promise<string> {
+async function makeProject(options: { agents?: string; scripts?: Record<string, string>; unsDatahub?: Record<string, unknown> }): Promise<string> {
   const targetDir = await mkdtemp(path.join(tmpdir(), "uns-cli-upgrade-"));
   tempDirs.push(targetDir);
   await mkdir(targetDir, { recursive: true });
@@ -100,7 +136,7 @@ async function makeProject(options: { agents?: string; unsDatahub?: Record<strin
       {
         name: "upgrade-test-project",
         dependencies: { "@uns-kit/core": "2.0.70" },
-        scripts: {},
+        scripts: options.scripts ?? {},
         ...(options.unsDatahub ? { unsDatahub: options.unsDatahub } : {}),
       },
       null,

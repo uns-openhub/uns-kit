@@ -145,7 +145,9 @@ uns-kit upgrade           # upgrade current directory
 uns-kit upgrade ./my-app  # upgrade a specific project
 ```
 
-Removes scripts that have been superseded (`generate-uns-dictionary`, `generate-uns-measurements`, `generate-uns-reference`, `generate-uns-metadata`), ensures the `sync-uns-*` scripts and `package.json` UNS OpenHub add-on metadata are present, and adds an idempotent managed section to `AGENTS.md` that directs agents to version-bounded `@uns-kit/core` migrations. Existing package metadata and project-specific agent instructions are preserved.
+Adds missing `generate-config-schema`, `sync-uns-schema` and `sync-uns-metadata` entries to the project's `package.json`, preserving custom commands and installed dependency versions. Removes recognized legacy template commands only when other project scripts do not reference the old aliases. It also ensures UNS OpenHub add-on metadata and version-bounded migration guidance in `AGENTS.md`.
+
+Run `pnpm install` and `pnpm run generate-config-schema` to regenerate the configuration schema and TypeScript types using the project's own `@uns-kit/core`. For GraphQL types, opt in with `uns-kit configure-codegen .`, then run `pnpm install` and `pnpm run generate-codegen`. Older projects can already have a GraphQL script from a previous template. The same opt-in command adds its configuration and declares its development dependencies.
 
 The installed migration guide is `node_modules/@uns-kit/core/MIGRATIONS.md`.
 For example, an upgrade crossing `<2.0.71` to `>=2.0.71` must review MQTT

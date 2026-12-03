@@ -32,7 +32,6 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate-config-schema": "node ./node_modules/@uns-kit/core/dist/tools/generate-config-schema.js",
-    "generate-codegen": "graphql-code-generator --require dotenv/config --config codegen.ts",
     "sync-uns-schema": "node ./node_modules/@uns-kit/core/dist/tools/sync-uns-schema.js",
     "sync-uns-metadata": "node ./node_modules/@uns-kit/core/dist/tools/sync-uns-metadata.js"
   },
