@@ -18,6 +18,7 @@ export class CatalogPublicationClient {
       version: string;
       instanceId: string;
       manifest: CatalogPublicationManifest;
+      externalLaunch?: boolean;
       tokenProvider?: AccessTokenProvider;
       fetch?: typeof fetch;
     },
@@ -42,7 +43,7 @@ export class CatalogPublicationClient {
       input,
       callerToken,
     };
-    const response = await (this.options.fetch ?? fetch)(new URL(`/api/catalog-publications/${action}`, this.options.controllerBase), {
+    const response = await (this.options.fetch ?? fetch)(new URL(`/api/catalog-publications/${this.options.externalLaunch ? "external/" : ""}${action}`, this.options.controllerBase), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ ...body, ...(sourceId ? { sourceId } : {}) }),

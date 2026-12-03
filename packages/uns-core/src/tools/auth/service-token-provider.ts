@@ -10,6 +10,12 @@ export interface AccessTokenProvider {
   getAccessToken(): Promise<string | undefined>;
 }
 
+let externalRead:AccessTokenProvider|undefined;
+export function bindExternalReadProvider(provider:AccessTokenProvider):()=>void {
+  externalRead=provider;
+  return ()=>{if(externalRead===provider)externalRead=undefined;};
+}
+
 type ServiceTokenEnvironment = Partial<Pick<NodeJS.ProcessEnv, "UNS_SERVICE_TOKEN_FILE" | "UNS_SERVICE_TOKEN">>;
 
 export type ServiceTokenProviderOptions = {
@@ -51,6 +57,9 @@ export class ServiceTokenProvider implements AccessTokenProvider {
   }
 
   async getAccessToken(): Promise<string | undefined> {
+    if (this.environment===process.env && process.env.UNS_EXTERNAL_INSTANCE_ID) {
+      return externalRead?.getAccessToken();
+    }
     const tokenFile = this.tokenFile ?? normalizeToken(this.environment.UNS_SERVICE_TOKEN_FILE);
     if (tokenFile) {
       return this.readControllerManagedToken(tokenFile);

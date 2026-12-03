@@ -389,3 +389,27 @@ real catalog HTTP helper using synthetic loopback endpoints. It does not certify
 real MQTT ACLs, Controller RBAC/cluster ownership, or production resource grants.
 Additional SQL, filesystem, broker and external-resource permission adapters are
 outside this protocol. Follow the version-bounded core MIGRATIONS.md on adoption.
+
+## Register an externally started instance (TypeScript SDK 3.0.61)
+
+In **Micro services → External**, an administrator reviews the package, its
+configured source paths, permitted Catalog audiences and registration lifetime.
+Download the generated environment to the machine running the service. Use a
+separate registration for each process that must run simultaneously. Protect
+the environment file like a password and keep it outside version control.
+
+Call `connectExternalInstanceFromEnvironment({name, version, declaration,
+config, onLost})` from `@uns-kit/core/runtime/external-instance.js` after
+loading the actual package and raw config. Without an external registration
+the helper returns `undefined` and the existing launch flow applies. When the
+lease is lost, stop accepting work and run the application's usual shutdown.
+Pass the session token provider and `externalLaunch: true` to
+`CatalogPublicationClient`. Dispatch each `serveExternalCatalog` request by
+its declared operation ID through `client.execute`, using the request ticket as
+its third argument. On shutdown call the returned polling stop function and
+await `session.close()`. Background reads use the approved UNS rules separately.
+
+The service makes outbound requests to the Controller. Use HTTPS, or a
+loopback HTTP endpoint such as a local SSH forward. A successful direct
+database query does not exercise the Catalog path. Test the publication from
+the Controller's Data Catalog using an account in its approved audience.

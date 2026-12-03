@@ -1,6 +1,6 @@
 {
   "name": "@uns-kit/core",
-  "version": "3.0.60",
+  "version": "3.0.61",
   "description": "Core utilities and runtime building blocks for UNS-based realtime transformers.",
   "type": "module",
   "license": "MIT",
@@ -25,6 +25,10 @@
   ],
   "exports": {
     "./tools/inspect-closed-journal.py": "./tools/inspect-closed-journal.py",
+    "./runtime/external-instance.js": {
+      "types": "./dist/runtime/external-instance.d.ts",
+      "import": "./dist/runtime/external-instance.js"
+    },
     "./runtime/configured-service-access.js": {
       "types": "./dist/runtime/configured-service-access.d.ts",
       "import": "./dist/runtime/configured-service-access.js"

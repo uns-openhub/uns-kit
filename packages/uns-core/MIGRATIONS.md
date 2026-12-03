@@ -9,6 +9,13 @@ Agents must inspect the application's existing ownership and shutdown flow
 before editing it. The examples below describe the intended behavior, not a
 mechanical search-and-replace operation.
 
+## 3.0.61 - Optional externally registered launches
+
+Applications that opt into externally registered launches must load the approved
+package and raw configuration, start a lease, and release it during shutdown.
+See the [external registration guide](../../docs/catalog-publication-access.md#register-an-externally-started-instance-typescript-sdk-3061).
+Existing Controller-managed launches require no application change.
+
 ## 3.0.56 - Reviewed retained configuration and queued handover
 
 Services adopting queued handover need matching SDK runtimes on both launch
