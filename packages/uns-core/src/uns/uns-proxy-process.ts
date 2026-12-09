@@ -396,10 +396,27 @@ class UnsProxyProcess {
         this.handoverManager?.suspendForQueuedHandover();
         this.queuedHandoverFenced = true;
       },
-      targetReleased: () => { this.active = true; },
+      targetReleased: () => {
+        if (this.shutdownPromise || this.migrationDrainPromise) return;
+        this.active = true;
+        void this.activateQueuedLifecycleParticipants();
+      },
     });
     this.queuedHandoverAutoObserver = automatic;
     this.queuedHandover.listen();
+  }
+
+  private async activateQueuedLifecycleParticipants(): Promise<void> {
+    // The queued adapter has already released application effects and persisted
+    // target ownership. Resume the SDK participants, including HTTP admission
+    // and route publication, without running the application's legacy hook again.
+    const activations = this.lifecycleParticipants.map(async hooks => hooks.onActivate?.());
+    const results = await Promise.allSettled(activations);
+    for (const result of results) {
+      if (result.status === "rejected") {
+        logger.error(`${this.processName} - Queued handover lifecycle activation failed.`, result.reason);
+      }
+    }
   }
 
   /** Call after application input handlers and shutdown hooks are prepared. */

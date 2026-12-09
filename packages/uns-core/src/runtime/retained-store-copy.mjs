@@ -3,12 +3,12 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { safePath, owned, sha, sync, entry, relative, checkLimit } from "./retained-store-storage.mjs";
 
-function inventory(root, kind, limits) {
+function inventory(root, kind, limits, budget = limits) {
   checkLimit(limits);
   const entries = [];
   let bytes = 0;
   function visit(file, rel, depth) {
-    if (depth > limits.maximumDepth || (rel && !relative(rel)) || entries.length >= limits.maximumEntries) throw Error("Retained copy path/count limit");
+    if (depth > limits.maximumDepth || (rel && !relative(rel)) || entries.length >= budget.maximumEntries) throw Error("Retained copy path/count limit");
     const stat = entry(file);
     if (!stat) throw Error("Retained copy source is missing");
     if (stat.isDirectory()) {
@@ -18,7 +18,7 @@ function inventory(root, kind, limits) {
     } else {
       const value = owned(file);
       bytes += value.size;
-      if (bytes > limits.maximumBytes || value.size > limits.maximumFileBytes) throw Error("Retained copy byte limit");
+      if (bytes > budget.maximumBytes || value.size > budget.maximumFileBytes) throw Error("Retained copy byte limit");
       entries.push({ path: rel, type: "file", size: value.size, sha256: sha(file) });
     }
   }
@@ -28,6 +28,13 @@ function inventory(root, kind, limits) {
   return { entries, fingerprint: { digest: createHash("sha256").update(JSON.stringify(entries)).digest("hex"), bytes, entries: entries.length } };
 }
 export function inspectRetainedCopy(root, kind, limits) { return inventory(root, kind, limits).fingerprint; }
+export function inspectRetiredStore(root, limits) {
+  return inventory(root, "directory", limits, {
+    maximumEntries: 16384,
+    maximumBytes: 64 * 1024 * 1024,
+    maximumFileBytes: 64 * 1024 * 1024,
+  }).fingerprint;
+}
 function same(a, b) { return a?.digest === b?.digest && a?.bytes === b?.bytes && a?.entries === b?.entries; }
 function assertFingerprint(file, move, limits) {
   const stat = entry(file);

@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { available, FRESH, maintenanceLease, owned, rootLease, runtimeLease } from "./retained-store-storage.mjs";
-import { inspectRetainedCopy, applyRetainedCopy, type RetainedCopyFingerprint } from "./retained-store-copy.mjs";
+import { inspectRetainedCopy, applyRetainedCopy, type RetainedCopyFingerprint, inspectRetiredStore } from "./retained-store-copy.mjs";
 import { retainedStoreJob } from "./retained-store-job.mjs";
 import {
   parseRetainedStoreConfigurationManifest,
@@ -44,6 +44,7 @@ export const retainedStoreManifestSchema = z
   .object({
     protocol: z.literal(1),
     storageProtocol: z.literal(1).optional(),
+    retirement: z.literal("drained-queue-v1").optional(),
     format: segment,
     resources: z
       .array(
@@ -558,6 +559,13 @@ export function retainedStoreRoot(defaultBase: string, configured?: string): str
 export function openRetainedStoreLease(binding: StoreBinding): { close: () => void } {
   return runtimeLease(binding);
 }
+/** Inspect a retired store while the caller owns its exclusive maintenance lease.
+ * Bound this check independently of backup limits because it also runs at handover exit.
+ */
+export function fingerprintRetiredStore(directory: string): RetainedCopyFingerprint {
+  return inspectRetiredStore(directory, copyLimits());
+}
+
 export function openRetainedStoreMaintenance(directory: string): () => void {
   return maintenanceLease(directory);
 }
