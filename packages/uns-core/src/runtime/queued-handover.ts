@@ -217,6 +217,8 @@ export interface QueuedHandoverAdapter {
     openTarget(checkpoint: string, binding: QueuedHandoverBinding): Promise<string | { openedAt: number }>;
   };
   drainApplication?(): Promise<void>;
+  /** Seal application writes after drain before a peer may take over. */
+  fenceDrainedSource?(): Promise<void>;
   /** Reestablish the frozen input checkpoint before this replacement may drain. */
   recoverSourceInput?(checkpoint: string, binding: QueuedHandoverBinding): Promise<string>;
   assertTargetEffectsHeld?(): void;

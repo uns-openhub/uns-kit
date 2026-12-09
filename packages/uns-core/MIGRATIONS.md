@@ -9,6 +9,15 @@ Agents must inspect the application's existing ownership and shutdown flow
 before editing it. The examples below describe the intended behavior, not a
 mechanical search-and-replace operation.
 
+## 3.0.64 - Optional queued handover over MQTT
+
+To adopt cross-controller queued handover, install this SDK in both launch
+roles and use a Controller that supports the MQTT workflow. Declare
+`unsDatahub.queuedMqttHandover: 1` in the service package and require a durable
+replayable input. The source adapter supplies `fenceDrainedSource` to prevent
+further writes once the old queue drains. Existing launches can continue using
+the local IPC workflow.
+
 ## 3.0.61 - Optional externally registered launches
 
 Applications that opt into externally registered launches must load the approved

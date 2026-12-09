@@ -1,6 +1,6 @@
 {
   "name": "@uns-kit/core",
-  "version": "3.0.63",
+  "version": "3.0.64",
   "description": "Core utilities and runtime building blocks for UNS-based realtime transformers.",
   "type": "module",
   "license": "MIT",
@@ -46,6 +46,10 @@
       "import": "./dist/runtime/catalog-publication-client.js"
     },
     "./runtime/service-access-guide.md": "./dist/runtime/service-access-guide.md",
+    "./runtime/queued-handover-mqtt.js": {
+      "types": "./dist/runtime/queued-handover-mqtt.d.ts",
+      "import": "./dist/runtime/queued-handover-mqtt.js"
+    },
     "./runtime/retained-store.js": {
       "types": "./dist/runtime/retained-store.d.ts",
       "import": "./dist/runtime/retained-store.js"
