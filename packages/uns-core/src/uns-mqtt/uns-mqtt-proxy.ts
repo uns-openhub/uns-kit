@@ -331,6 +331,8 @@ export default class UnsMqttProxy extends UnsProxy {
         } else this.event.emit("input", event);
       } else if (msg && (msg.command === "handover_subscriber" || msg.command === "handover_publisher")) {
         this.event.emit("mqttWorker", { command: msg.command, batchSize: msg.batchSize, referenceHash: msg.referenceHash, ...(msg.processedTail ? {processedTail: msg.processedTail} : {}), instanceName: this.instanceName });
+      } else if (msg?.command === "mqttSubscriptionStatus") {
+        this.event.emit("mqttSubscriptionStatus", msg.subscriptions);
       } else if (msg && msg.command === "mqttProxyStatus") {
         if (msg.event === "mqtt-connected") this.connectionReady = msg.value === 1;
         if (msg.event === "mqtt-subscriptions-ready") this.subscriptionsReady = msg.value === 1;

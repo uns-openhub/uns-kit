@@ -2,6 +2,7 @@ import mqtt, { type IClientOptions, type MqttClient } from "mqtt";
 import { createHash } from "node:crypto";
 
 import type { ResolvedMqttChannel } from "../uns-config/mqtt-channel.js";
+import { SubscriptionReadiness, type MqttSubscriptionStatus } from "./subscription-readiness.js";
 
 export interface DurableInputOptions {
   channel: ResolvedMqttChannel;
@@ -11,6 +12,7 @@ export interface DurableInputOptions {
   /** Resolve only after the application has durably accepted the delivery. */
   admit(topic: string, payload: Buffer): Promise<void>;
   onReady(ready: boolean): void;
+  onSubscriptions?(subscriptions: MqttSubscriptionStatus[]): void;
   onFailure(error: Error): void;
 }
 
@@ -91,6 +93,19 @@ export class DurableMqttInput {
     };
     const client = mqtt.connect(settings);
     this.client = client;
+    if (this.options.onSubscriptions) {
+      const subscriptions = new SubscriptionReadiness();
+      client.on("packetsend", packet => subscriptions.sent(packet));
+      client.on("packetreceive", packet => {
+        if (packet.cmd !== "suback" && packet.cmd !== "unsuback") return;
+        subscriptions.received(packet);
+        this.options.onSubscriptions?.(subscriptions.snapshot());
+      });
+      client.on("close", () => {
+        subscriptions.connection(false);
+        this.options.onSubscriptions?.([]);
+      });
+    }
     let requireSession = resumeOnly;
     let accepted = false;
     let generation = 0;
