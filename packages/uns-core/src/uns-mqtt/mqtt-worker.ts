@@ -53,6 +53,10 @@ export class MqttWorker {
       });
     });
 
+    this.mqttProxy.event.on("mqttSubscriptionStatus", (subscriptions) => {
+      parentPort?.postMessage({ command: "mqttSubscriptionStatus", subscriptions });
+    });
+
     // Define the publish function to be used by the ThrottledPublisher.
     const publishFunction = async (topic: string, message: string, id: string, options?: IClientPublishOptions): Promise<void> => {
       const publishOptions = options ?? defaultPublishOptions;

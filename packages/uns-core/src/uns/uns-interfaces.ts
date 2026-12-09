@@ -1,3 +1,4 @@
+import type { MqttSubscriptionStatus } from "../uns-mqtt/subscription-readiness.js";
 import type { MqttPublishQueueOptions } from "../uns-mqtt/publish-queue-contract.js";
 import type { ApplicationHandoverState } from "../runtime/application-handover-state.js";
 import type { HandoverShutdownHooks } from "./handover-shutdown.js";
@@ -212,6 +213,7 @@ export interface IUnsProcessParameters {
 export interface UnsEvents {
   // Emitters in MqttProxy, UnsMqttProxy
   input: { topic: string; message: string, packet: any };
+  mqttSubscriptionStatus: MqttSubscriptionStatus[];
   mqttProxyStatus: { event: string, value: number, uom: MeasurementUnit, statusTopic: string };
   
   // Emitters in MqttProxy

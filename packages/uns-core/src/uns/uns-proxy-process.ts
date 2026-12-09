@@ -9,6 +9,7 @@ import { randomBytes } from "crypto";
 import logger from "../logger.js";
 import { IMqttParameters } from "../uns-mqtt/mqtt-interfaces.js";
 import MqttProxy from "../uns-mqtt/mqtt-proxy.js";
+import type { MqttSubscriptionStatus } from "../uns-mqtt/subscription-readiness.js";
 import { MqttTopicBuilder } from "../uns-mqtt/mqtt-topic-builder.js";
 import UnsMqttProxy from "../uns-mqtt/uns-mqtt-proxy.js";
 import type { UnsMqttProxyStopOptions } from "../uns-mqtt/uns-mqtt-proxy.js";
@@ -45,6 +46,8 @@ class UnsProxyProcess {
   /** Ownership gate for timers/pollers. Not transport readiness or durability. */
   public isActive(): boolean { return this.active && !this.shutdownPromise && !this.migrationDrainPromise; }
   private processStatusTopic: string;
+  private readonly mqttSubscriptions = new Map<string, { subscriptions: MqttSubscriptionStatus[]; omitted: number }>();
+  private mqttSubscriptionTimer?: ReturnType<typeof setInterval>;
   private processName: string;
   private processId: string;
   private handoverId: string | undefined;
@@ -323,12 +326,35 @@ class UnsProxyProcess {
       });
     });
 
+    unsMqttProxy.event.on("mqttSubscriptionStatus", subscriptions => {
+      this.reportMqttSubscriptions(instanceName, subscriptions);
+    });
     this.unsMqttProxies.push(unsMqttProxy);
     if (unsMqttProxy.hasConfiguredQueuedOutput() && !this.queuedHandover && !this.queuedHandoverTarget && !this.queuedHandoverRecovery) {
       if (readQueuedHandoverState(process.cwd())) await unsMqttProxy.observeQueuedHandoverOutput();
       this.registerQueuedHandover({}, true);
     }
     return unsMqttProxy;
+  }
+
+  /** Publish bounded transport evidence for a proxy or a standalone SDK subscriber. */
+  public reportMqttSubscriptions(connectionName: string, rows: MqttSubscriptionStatus[]): void {
+    if (!connectionName || /[/+#\0]/.test(connectionName)) return;
+    const subscriptions = rows.filter(row => Buffer.byteLength(row.filter) <= 1024).slice(0, 256);
+    if (rows.length === 0 && !this.mqttSubscriptions.has(connectionName)) return;
+    this.mqttSubscriptions.set(connectionName, { subscriptions, omitted: rows.length - subscriptions.length });
+    this.publishMqttSubscriptions(connectionName);
+    this.mqttSubscriptionTimer ??= setInterval(() => {
+      for (const name of this.mqttSubscriptions.keys()) this.publishMqttSubscriptions(name);
+    }, 15_000).unref();
+  }
+
+  private publishMqttSubscriptions(connectionName: string): void {
+    const snapshot = this.mqttSubscriptions.get(connectionName);
+    if (!snapshot || !this.processMqttProxy.isConnected) return;
+    void this.processMqttProxy.publish(this.processStatusTopic + connectionName + "/mqtt-subscriptions",
+      JSON.stringify({ version: 1, observedAt: new Date().toISOString(), ...snapshot }))
+      .catch((): void => {});
   }
 
   public async waitForProcessConnection(): Promise<void> {
@@ -530,6 +556,9 @@ class UnsProxyProcess {
     }
 
     try {
+      clearInterval(this.mqttSubscriptionTimer);
+      this.mqttSubscriptionTimer = undefined;
+      this.mqttSubscriptions.clear();
       if (typeof this.processMqttProxy.stop === "function") {
         await this.processMqttProxy.stop();
       }

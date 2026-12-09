@@ -13,3 +13,20 @@ describe('handover readiness for input and output-only connections',()=>{
  it('accepts a connected output-only proxy without claiming an input subscription',()=>{const s=new SubscriptionReadiness();expect(s.handoverReady()).toBe(false);s.connection(true);expect(s.ready()).toBe(false);expect(s.handoverReady()).toBe(true);s.connection(false);expect(s.handoverReady()).toBe(false)});
  it('requires every pending or rejected subscription before previewing input',()=>{const s=new SubscriptionReadiness();s.connection(true);subscribe(s,1,['input/#']);expect(s.handoverReady()).toBe(false);s.received({cmd:'suback',messageId:1,granted:[128]});expect(s.handoverReady()).toBe(false);subscribe(s,2,['input/#']);s.received({cmd:'suback',messageId:2,granted:[1]});expect(s.handoverReady()).toBe(true);subscribe(s,3,['late/#']);expect(s.handoverReady()).toBe(false);s.received({cmd:'suback',messageId:3,granted:[0]});expect(s.handoverReady()).toBe(true);s.connection(false);expect(s.handoverReady()).toBe(false)});
 });
+
+it("reports each requested and granted QoS from a batched broker acknowledgement", () => {
+  const state = new SubscriptionReadiness();
+  state.connection(true);
+  state.sent({
+    cmd: "subscribe", messageId: 7,
+    subscriptions: [{ topic: "state/#", qos: 0 }, { topic: "billing/#", qos: 2 }],
+  });
+  expect(state.snapshot().map(row => row.grantedQos)).toEqual([null, null]);
+  state.received({ cmd: "suback", messageId: 7, granted: [0, 1] });
+  expect(state.snapshot()).toEqual([
+    { filter: "state/#", requestedQos: 0, grantedQos: 0, reasonCode: 0 },
+    { filter: "billing/#", requestedQos: 2, grantedQos: 1, reasonCode: 1 },
+  ]);
+  state.connection(false);
+  expect(state.snapshot()).toEqual([]);
+});
