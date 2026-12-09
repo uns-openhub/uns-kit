@@ -1,3 +1,4 @@
+import { startQueuedMqttHandover, type QueuedMqttHandoverPeerOptions } from "../runtime/queued-handover-mqtt.js";
 import { SubscriptionReadiness } from "./subscription-readiness.js";
 import mqtt, { IClientOptions, MqttClient } from "mqtt";
 import logger from "../logger.js";
@@ -397,6 +398,10 @@ export default class MqttProxy {
         reject(error);
       }
     });
+  }
+
+  public startQueuedMqttHandover(options: Omit<QueuedMqttHandoverPeerOptions, "client">) {
+    return startQueuedMqttHandover({ ...options, client: this.mqttClient });
   }
 
   public async publish(topic: string, message: string | Buffer, options?: mqtt.IClientPublishOptions): Promise<void> {

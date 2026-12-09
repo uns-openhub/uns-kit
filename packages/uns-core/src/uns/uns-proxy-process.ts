@@ -1,3 +1,5 @@
+import { readQueuedMqttHandoverGrant } from "../runtime/queued-handover-mqtt.js";
+import { retainedStoreDigest } from "../runtime/retained-store-files.js";
 import { validateApplicationHandoverContract, type ApplicationHandoverState } from "../runtime/application-handover-state.js";
 import { MQTT_DRAIN_HANDLER, MQTT_DRAIN_READY_EVENT, mqttCooperativeStopRequestSchema, drainMqttForMigration, type MqttDrainReceipt } from "../runtime/mqtt-drain.js";
 import {
@@ -55,6 +57,7 @@ class UnsProxyProcess {
   private readonly queuedHandoverRecovery = queuedHandoverSourceRecoveryLaunch();
   private queuedHandover?: QueuedHandoverRuntime;
   private queuedHandoverAutoObserver = false;
+  private stopQueuedMqttHandover?: () => void;
   private queuedHandoverFenced = false;
   private statefulHandover: boolean = false;
   private applicationHandoverState?: ApplicationHandoverState;
@@ -399,6 +402,8 @@ class UnsProxyProcess {
       const configured = this.unsMqttProxies.filter((proxy) => proxy.hasConfiguredQueuedOutput());
       return configured.length === 1 ? configured[0]!.getQueuedHandoverManagedNamespace() : undefined;
     };
+    this.stopQueuedMqttHandover?.();
+    this.stopQueuedMqttHandover = undefined;
     this.queuedHandover?.close();
     this.queuedHandover = new QueuedHandoverRuntime({
       directory: process.cwd(),
@@ -429,7 +434,42 @@ class UnsProxyProcess {
       },
     });
     this.queuedHandoverAutoObserver = automatic;
-    this.queuedHandover.listen();
+    const grantFile = process.env["UNS_QUEUED_MQTT_GRANT_FILE"];
+    const managedGrantFile = process.env["UNS_QUEUED_MQTT_MANAGED_GRANT_FILE"];
+    if (!grantFile) this.queuedHandover.listen();
+    const file = grantFile || managedGrantFile;
+    if (!file || this.queuedHandoverRecovery || (this.queuedHandoverTarget && !grantFile)) return;
+    const runtime = this.queuedHandover;
+    let peer: { close(): void } | undefined;
+    const poll = setInterval(() => {
+      if (!this.processMqttProxy.isConnected) return;
+      try {
+        const grant = readQueuedMqttHandoverGrant(file);
+        if (!grant) return;
+        const { binding } = grant.approval;
+        if (grant.role === "target"
+          ? !this.queuedHandoverTarget || binding.targetLaunchId !== launchId ||
+            retainedStoreDigest(binding) !== retainedStoreDigest(this.queuedHandoverTarget)
+          : binding.sourceLaunchId !== launchId || this.queuedHandoverTarget || this.queuedHandoverRecovery) {
+          if (!grantFile) return;
+          throw Error("Queued MQTT handover grant does not match the local launch");
+        }
+        runtime.close();
+        peer = this.processMqttProxy.startQueuedMqttHandover({
+          grant, runtime, fenceDrainedSource: adapter.fenceDrainedSource,
+          onError: () => logger.warn("Queued MQTT handover transport needs reconciliation."),
+        });
+        clearInterval(poll);
+      } catch {
+        clearInterval(poll);
+        logger.error("Queued MQTT handover enrollment declined.");
+      }
+    }, 750);
+    poll.unref();
+    this.stopQueuedMqttHandover = () => {
+      clearInterval(poll);
+      peer?.close();
+    };
   }
 
   private async activateQueuedLifecycleParticipants(): Promise<void> {
@@ -578,6 +618,8 @@ class UnsProxyProcess {
       process.channel?.unref();
     }
     if (this.cooperativeStopHandler) process.off("message", this.cooperativeStopHandler);
+    this.stopQueuedMqttHandover?.();
+    this.stopQueuedMqttHandover = undefined;
     this.queuedHandover?.close();
     if (this.signalStopHandler) {
       process.off("SIGINT", this.signalStopHandler);
