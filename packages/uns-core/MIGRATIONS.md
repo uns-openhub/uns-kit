@@ -9,6 +9,17 @@ Agents must inspect the application's existing ownership and shutdown flow
 before editing it. The examples below describe the intended behavior, not a
 mechanical search-and-replace operation.
 
+## 3.0.65 - Optional MQTT QoS changes during local handover
+
+A durable MQTT adapter can opt in by declaring
+`acceptsMqttQosChange: true` in its package capability and input adapter.
+With explicit loss acceptance, the adapter confirms source closure and successor
+subscription using the existing timestamped handover receipts. The source drains
+accepted events before successor writes are released. Messages still queued
+at the old broker session are outside that guarantee. For a QoS 0 to QoS 1
+change, open a fresh session with a distinct client ID. Ordinary durable
+handover still resumes the existing session and verifies its checkpoint.
+
 ## 3.0.64 - Optional queued handover over MQTT
 
 To adopt cross-controller queued handover, install this SDK in both launch

@@ -63,7 +63,7 @@ export class DurableMqttInput {
     this.options.onReady(value);
   }
 
-  async open(resumeOnly = false): Promise<void> {
+  async open(mode: boolean | "fresh" = false): Promise<void> {
     if (this.client || this.failed) throw Error("Persistent MQTT input is already open or requires recovery");
     const { channel, clientId, sessionExpirySeconds, topics } = this.options;
     const protocol = channel.protocol ?? "mqtt";
@@ -106,7 +106,7 @@ export class DurableMqttInput {
         this.options.onSubscriptions?.([]);
       });
     }
-    let requireSession = resumeOnly;
+    let requireSession = mode === true;
     let accepted = false;
     let generation = 0;
     await new Promise<void>((resolve, reject) => {
@@ -140,6 +140,10 @@ export class DurableMqttInput {
       });
       client.on("connect", (packet) => {
         if (this.client !== client || this.failed) return;
+        if (mode === "fresh" && !requireSession && packet.sessionPresent) {
+          fail(Error("A fresh persistent MQTT session was expected"));
+          return;
+        }
         if (requireSession && !packet.sessionPresent) {
           // A failed resume otherwise leaves a new empty session that can look valid to the next attempt.
           const missing = () => fail(Error("Persistent MQTT session missing"));
