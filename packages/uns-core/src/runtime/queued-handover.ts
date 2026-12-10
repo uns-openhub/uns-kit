@@ -84,7 +84,11 @@ export function queuedHandoverRetainedStoreIdentity(binding: StoreBinding): stri
   return retainedStoreDigest({ storeId, generation, directory, format, owner });
 }
 
-export const queuedHandoverCapabilitySchema = z.strictObject({ protocolVersion: z.literal(1), inputBoundary: boundary });
+export const queuedHandoverCapabilitySchema = z.strictObject({
+  protocolVersion: z.literal(1),
+  inputBoundary: boundary,
+  acceptsMqttQosChange: z.literal(true).optional(),
+}).refine(value => !value.acceptsMqttQosChange || value.inputBoundary === "durable-replay-v1");
 const conditionalBoundary = z.strictObject({
   whenPresent: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/)).min(1).max(8),
   capability: queuedHandoverCapabilitySchema,
@@ -213,6 +217,7 @@ export interface QueuedHandoverAdapter {
   /** Durable replay and explicitly accepted QoS 0 gaps use distinct proofs. */
   inputBoundary?: {
     kind?: typeof qos0Gap;
+    acceptsMqttQosChange?: true;
     quiesceSource(binding: QueuedHandoverBinding): Promise<string | { closedAt: number }>;
     openTarget(checkpoint: string, binding: QueuedHandoverBinding): Promise<string | { openedAt: number }>;
   };
@@ -402,7 +407,7 @@ export class QueuedHandoverRuntime {
         prior.binding.sourceLaunchId === recovery.launchId ||
         recovery.sourceFrozenDigest !== queuedHandoverEvidenceDigest(frozen) ||
         prior.binding.sourceQueueIdentity !== this.identity() ||
-        Boolean(prior.binding.acceptedInputLoss) !== (this.boundary === qos0Gap)
+        !this.acceptsInputBinding(prior.binding)
       )
         throw Error("Queued handover source recovery does not match the durable frozen input");
       options.fenceLegacyHandover?.("recovery");
@@ -424,7 +429,7 @@ export class QueuedHandoverRuntime {
     if (options.target) {
       if (
         this.boundary === "none" ||
-        Boolean(options.target.acceptedInputLoss) !== (this.boundary === qos0Gap) ||
+        !this.acceptsInputBinding(options.target) ||
         options.target.targetLaunchId !== options.launchId ||
         options.target.targetQueueIdentity !== this.identity() ||
         options.target.expiresAt <= this.now
@@ -434,6 +439,12 @@ export class QueuedHandoverRuntime {
       options.fenceLegacyHandover?.("target");
       this.record ??= this.persist({ binding: options.target, role: "target", evidence: [], pending: null, queueIds: [] });
     }
+  }
+
+  private acceptsInputBinding(binding: QueuedHandoverBinding): boolean {
+    if (this.boundary === qos0Gap) return binding.acceptedInputLoss === true;
+    if (this.boundary !== "durable-replay-v1") return false;
+    return !binding.acceptedInputLoss || this.options.adapter.inputBoundary?.acceptsMqttQosChange === true;
   }
 
   private get now(): number {
@@ -536,7 +547,7 @@ export class QueuedHandoverRuntime {
     if (this.boundary === "none") throw new Blocked("input-boundary-unproven");
     const binding = request.binding;
     const action = request.action;
-    if (Boolean(binding.acceptedInputLoss) !== (this.boundary === qos0Gap)) throw new Blocked("input-loss-acceptance-mismatch");
+    if (!this.acceptsInputBinding(binding)) throw new Blocked("input-loss-acceptance-mismatch");
     const owner = action === "freeze-source" || action === "drain-source" ? "source" : "target";
     const recovery = this.options.recovery;
     if (
@@ -655,14 +666,14 @@ export class QueuedHandoverRuntime {
       const work = async () => {
         switch (action) {
           case "freeze-source": {
-            if (input.kind !== qos0Gap) return hash.parse(await input.quiesceSource(binding));
+            if (!binding.acceptedInputLoss) return hash.parse(await input.quiesceSource(binding));
             const proof = z.strictObject({ closedAt: epoch }).parse(await input.quiesceSource(binding));
             closedAt = confirmedAt(proof.closedAt);
             return qos0BoundaryDigest(binding, closedAt);
           }
           case "activate-target": {
             const expected = request.previous.inputBoundaryDigest;
-            if (input.kind === qos0Gap) {
+            if (binding.acceptedInputLoss) {
               const proof = z.strictObject({ openedAt: epoch }).parse(await input.openTarget(expected, binding));
               openedAt = confirmedAt(proof.openedAt);
               if (closedAt === undefined || openedAt < closedAt) throw new Blocked("invalid-evidence");
