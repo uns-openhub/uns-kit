@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 
 import { readRetainedStoreJson, retainedStoreDigest, retainedStoreEntry, writeRetainedStoreJson } from "./retained-store-files.js";
@@ -649,20 +650,24 @@ export class QueuedHandoverRuntime {
         return timestamp;
       };
       const readDrainLanes = async () => {
-        const lanes = await this.queues();
-        if (
-          JSON.stringify(lanes.map(({ id }) => id).sort()) !== JSON.stringify(baseline.queueIds) ||
-          lanes.some(({ quality }) => quality === "unknown")
-        )
-          throw new Blocked("outcome-unknown");
-        return lanes;
+        // A census can race with the final replay or briefly return a partial
+        // result. While the source input is closed, wait for the same lanes
+        // without repeating any application or broker side effect.
+        const deadline = performance.now() + 10_000;
+        for (;;) {
+          const lanes = await this.queues();
+          if (JSON.stringify(lanes.map(({ id }) => id).sort()) !== JSON.stringify(baseline.queueIds))
+            throw new Blocked("outcome-unknown");
+          const unconfirmed = lanes.some(({ quality, owner, pending, inFlight }) =>
+            quality === "unknown" || (owner === "application" && quality !== "exact" && pending === 0 && inFlight === 0));
+          if (!unconfirmed) return lanes;
+          if (performance.now() >= deadline) throw new Blocked("outcome-unknown");
+          await delay(250);
+        }
       };
-      const knownAppEmpty = (lanes: QueuedHandoverStatus["queues"]) => {
-        const application = lanes.filter(({ owner }) => owner === "application");
-        if (application.some(({ quality, pending, inFlight }) => quality !== "exact" && pending === 0 && inFlight === 0))
-          throw new Blocked("outcome-unknown");
-        return application.every(({ quality, pending, inFlight }) => quality === "exact" && pending === 0 && inFlight === 0);
-      };
+      const knownAppEmpty = (lanes: QueuedHandoverStatus["queues"]) =>
+        lanes.filter(({ owner }) => owner === "application")
+          .every(({ quality, pending, inFlight }) => quality === "exact" && pending === 0 && inFlight === 0);
       const work = async () => {
         switch (action) {
           case "freeze-source": {
