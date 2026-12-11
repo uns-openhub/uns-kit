@@ -762,6 +762,52 @@ describe("launch-correlated queued handover", () => {
     }
   });
 
+  it("rechecks a temporarily unavailable final census without replaying or releasing early", async () => {
+    const f = fixture();
+    const { binding } = f;
+    let finalCountReady = true;
+    const drainApplication = vi.fn(async () => {});
+    const sealPublishes = vi.fn();
+    const flush = vi.fn(async () => { finalCountReady = false; });
+    f.outputs.push({
+      instanceName: "fixture-output",
+      observeQueuedHandoverOutput: async () => ({
+        id: "sdk-outbox", purpose: "Broker acknowledgement", unit: "records",
+        pending: 0, inFlight: 0, quality: "exact", observedAt: Date.now(),
+      }),
+      flush,
+      sealPublishes,
+      releaseQueuedHandoverOutput: async () => {},
+    });
+    const source = new QueuedHandoverRuntime({
+      ...f.sourceOptions,
+      adapter: {
+        ...f.sourceOptions.adapter,
+        drainApplication,
+        observeApplication: () => [{
+          id: "stored-files", purpose: "Replay", unit: "files", observedAt: Date.now(),
+          ...(finalCountReady
+            ? {quality: "exact" as const, pending: 0, inFlight: 0}
+            : {quality: "unknown" as const, pending: null, inFlight: null}),
+        }],
+      },
+    });
+    const target = new QueuedHandoverRuntime({ ...f.targetOptions, target: binding });
+    try {
+      const frozen = (await execute(source, binding.sourceLaunchId, "freeze-source", binding)).evidence!;
+      const capturing = (await execute(target, binding.targetLaunchId, "activate-target", binding, frozen)).evidence!;
+      await execute(source, binding.sourceLaunchId, "drain-source", binding, capturing);
+      await vi.waitFor(() => expect(flush).toHaveBeenCalledOnce());
+      expect(await source.status()).toMatchObject({phase: "blocked", reason: "operation-pending"});
+      expect(await target.status()).toMatchObject({phase: "target-capturing"});
+      finalCountReady = true;
+      await vi.waitFor(async () => expect((await source.status()).phase).toBe("source-drained"));
+      expect(drainApplication).toHaveBeenCalledOnce();
+      expect(sealPublishes).toHaveBeenCalledOnce();
+      expect(flush).toHaveBeenCalledOnce();
+    } finally { f.records.close(); }
+  });
+
   it("retains a frozen source after interrupted drain and demands verified drain-only recovery on a fresh launch", async () => {
     const f = fixture();
     const { binding } = f;
