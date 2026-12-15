@@ -2,8 +2,9 @@
  * Change this file according to your specifications and rename it to index.ts
  *
  * This example shows how to register GET and POST API endpoints using @uns-kit/api.
- * Each endpoint is tied to a UNS topic/asset/objectType/objectId/attribute path and
- * is automatically registered with the UNS controller and exposed via Swagger.
+ * Service routes stay out of the UNS tree. For a documented partner dataset
+ * or a plottable Data or Table attribute, see the four runnable projects in
+ * node_modules/@uns-kit/core/dist/runtime/api-examples/.
  *
  * Endpoint signature:
  *   api.get(topic, asset, objectType, objectId, attribute, options?)
@@ -29,21 +30,18 @@ const config = await ConfigFile.loadConfig();
 /**
  * Create the API proxy.
  * Auth is automatically applied to every registered endpoint.
- * Use jwksWellKnownUrl (preferred in production) or jwtSecret (dev/simple deployments).
+ * Use the Controller JWKS URL configured for this installation.
  */
+if (!config.uns?.jwksWellKnownUrl) throw Error("Configure the Controller JWKS URL before starting API routes.");
 const unsProxyProcess = new UnsProxyProcess(config.infra.host!, { processName: config.uns.processName }) as UnsProxyProcessWithApi;
-const apiOptions: IApiProxyOptions = config.uns?.jwksWellKnownUrl
-  ? {
-      jwks: {
-        wellKnownJwksUrl: config.uns.jwksWellKnownUrl,
-        ...(config.uns.kidWellKnownUrl !== undefined
-          ? { activeKidUrl: config.uns.kidWellKnownUrl }
-          : {}),
-      },
-    }
-  : {
-      jwtSecret: "CHANGEME",
-    };
+const apiOptions: IApiProxyOptions = {
+  jwks: {
+    wellKnownJwksUrl: config.uns.jwksWellKnownUrl,
+    ...(config.uns.kidWellKnownUrl !== undefined
+      ? { activeKidUrl: config.uns.kidWellKnownUrl }
+      : {}),
+  },
+};
 const apiInput = await unsProxyProcess.createApiProxy("templateUnsApiInput", apiOptions);
 
 // ─── GET endpoints ────────────────────────────────────────────────────────────
@@ -60,6 +58,8 @@ await apiInput.get(
   "main-bus",
   "current",
   {
+    routeOnly: true,
+    registryTopic: "service-endpoints",
     tags: ["Energy"],
     apiDescription: "Current reading for line-3-furnace main-bus",
     queryParams: [
@@ -78,6 +78,8 @@ await apiInput.get(
   "air-loop-1",
   "pressure",
   {
+    routeOnly: true,
+    registryTopic: "service-endpoints",
     tags: ["Utility"],
     apiDescription: "Pressure reading for line-3-compressor air-loop-1",
     queryParams: [
@@ -100,6 +102,8 @@ await apiInput.post(
   "main-bus",
   "setpoint",
   {
+    routeOnly: true,
+    registryTopic: "service-endpoints",
     tags: ["Energy"],
     apiDescription: "Write a new setpoint for line-3-furnace main-bus",
     requestBody: {

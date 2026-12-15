@@ -1,0 +1,100 @@
+{
+  "name": "example-production-plan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node example.mjs",
+    "test": "node example.mjs"
+  },
+  "dependencies": {
+    "@uns-kit/core": "^3.0.66",
+    "@uns-kit/api": "^3.0.66"
+  },
+  "unsDatahub": {
+    "schemaVersion": 1,
+    "kind": "addon",
+    "controllerCompatibility": ">=2 <3",
+    "serviceAccess": {
+      "protocol": 1,
+      "permissions": {
+        "scopes": [],
+        "accessRules": []
+      },
+      "publications": {
+        "protocol": 1,
+        "operations": [
+          {
+            "id": "production-plan",
+            "title": "Production plan",
+            "method": "GET",
+            "path": "/api/example/public/line-1/furnace/dataset/production-plan/json",
+            "mode": "approved-service",
+            "requestSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "to": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "responseSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rows"
+              ],
+              "properties": {
+                "rows": {
+                  "type": "array",
+                  "maxItems": 48,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "time",
+                      "plannedPower"
+                    ],
+                    "properties": {
+                      "time": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "plannedPower": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "sources": [
+              {
+                "id": "plan",
+                "kind": "history",
+                "topic": "example/private/line-1/furnace/plan/main/power",
+                "maxWindowMs": 3600000,
+                "maxRows": 48
+              }
+            ],
+            "timeoutMs": 10000,
+            "maxResponseBytes": 8192
+          }
+        ]
+      }
+    }
+  }
+}

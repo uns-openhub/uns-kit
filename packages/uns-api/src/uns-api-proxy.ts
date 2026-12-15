@@ -1,3 +1,6 @@
+import { VirtualProvider, type VirtualRegistration } from "./virtual-provider.js";
+import { VIRTUAL_READ_PATH } from "@uns-kit/core/runtime/virtual-attributes.js";
+import type MqttProxy from "@uns-kit/core/uns-mqtt/mqtt-proxy.js";
 import { withServiceApiRequestBody } from "./service-api-request-body.js";
 import { Router, type Response } from "express";
 import { readFileSync } from "fs";
@@ -97,18 +100,52 @@ export default class UnsApiProxy extends UnsProxy {
   private readonly operatorJwt: OperatorJwtVerifier;
   private operatorRouteRegistration?: RuntimeRouteRegistration;
 
+  private virtualProvider?: VirtualProvider;
+  private virtualOwnership = () => true;
+  private readonly virtualMqtt?: MqttProxy;
+
+  /** Managed local route only. MQTT announces metadata and never carries query traffic. */
+  public async registerVirtualAttributes(input: VirtualRegistration): Promise<void> {
+    const environment = runtimeRouteRegistrationEnvironment(process.env);
+    if (!environment || !this.virtualMqtt || this.apiBasePrefix !== "/api" || this.options.disableDefaultApiMount)
+      throw Error("Virtual attributes require a managed API with the default mount");
+    if (!this.app.server.listening) await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => { this.app.server.off("listening", ready); reject(Error("API did not start")); }, 3000);
+      const ready = () => { clearTimeout(timer); resolve(); };
+      this.app.server.once("listening", ready);
+    });
+    if (this.virtualProvider) throw Error("Register virtual attributes together once");
+    const {controllerName, rttNode, version, instanceId, launchId, controllerBase} = environment;
+    const provider = new VirtualProvider({
+      manifest: input.manifest, configuration: input.configuration, handlers: input.handlers,
+      deployment: {controllerName, rttNode, version, instanceId, launchId},
+      mqtt: this.virtualMqtt,
+      ready: () => this.virtualOwnership() && this.operatorRouteRegistration?.ready === true,
+      jwksUrl: new URL("/api/auth/operator-jwks.json", controllerBase).href,
+    });
+    this.registerOperatorRoute(environment);
+    this.app.router.post(VIRTUAL_READ_PATH.slice("/api".length), (req, res) =>
+      this.app.runReadOnlyRequest(res, () => provider.respond(req, res)));
+    this.virtualProvider = provider;
+    provider.start();
+  }
+
+  public refreshVirtualAvailability(): void { this.virtualProvider?.announce(); }
+
   private registerOperatorRoute(environment: RuntimeRouteRegistrationEnvironment | undefined): void {
     if (!environment || this.operatorRouteRegistration) return;
     this.operatorRouteRegistration = new RuntimeRouteRegistration({ ...environment, processName: this.processName,
       apiHost: this.getPublishedApiHost(), onState: ready => {
+        this.refreshVirtualAvailability();
         if (!ready) logger.warn("Managed operator route registration unavailable; operator commands remain protected");
       } });
     this.operatorRouteRegistration.start();
   }
 
-  constructor(processName: string, instanceName: string, options: IApiProxyOptions) {
+  constructor(processName: string, instanceName: string, options: IApiProxyOptions, virtualMqtt?: MqttProxy) {
     super();
     this.options = options;
+    this.virtualMqtt = virtualMqtt;
     const controllerBase = process.env.UNS_CONTROLLER_PUBLIC_BASE;
     const statusUrl = options.operatorAuthorizationStatusUrl ?? (controllerBase ? new URL("/api/auth/token-status", controllerBase).href : undefined);
     this.operatorJwt = new OperatorJwtVerifier(options.operatorJwksUrl ?? (controllerBase ? new URL("/api/auth/operator-jwks.json", controllerBase).href : undefined));
@@ -158,8 +195,8 @@ export default class UnsApiProxy extends UnsProxy {
     this.registerOperatorRoute(environment);
   }
 
-  public setOwnershipGate(gate: () => boolean): void { this.app.setOwnershipGate(gate); }
-  public async drainRequests(): Promise<void> { await this.app.drainRequests(); }
+  public setOwnershipGate(gate: () => boolean): void { this.virtualOwnership = gate; this.app.setOwnershipGate(gate); }
+  public async drainRequests(): Promise<void> { await this.app.drainRequests(); await this.virtualProvider?.drain(); }
 
   /** Track an explicitly read-only handler through completion, including client disconnects. */
   public async runReadOnlyRequest<T>(res: Response, operation: () => T | Promise<T>): Promise<T> {
@@ -944,7 +981,9 @@ export default class UnsApiProxy extends UnsProxy {
   }
 
   public async stop(): Promise<void> {
+    this.virtualProvider?.stop();
     this.operatorRouteRegistration?.stop();
+    await this.virtualProvider?.drain();
     if (this.statusInterval) {
       clearInterval(this.statusInterval);
       this.statusInterval = null;

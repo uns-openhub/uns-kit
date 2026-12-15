@@ -1,0 +1,22 @@
+{
+  "name": "example-receive-forecast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node example.mjs",
+    "test": "node example.mjs"
+  },
+  "dependencies": {
+    "@uns-kit/core": "^3.0.66",
+    "@uns-kit/api": "^3.0.66"
+  },
+  "unsDatahub": {
+    "schemaVersion": 1,
+    "kind": "addon",
+    "controllerCompatibility": ">=2 <3"
+  }
+}

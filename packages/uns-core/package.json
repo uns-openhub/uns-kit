@@ -1,6 +1,6 @@
 {
   "name": "@uns-kit/core",
-  "version": "3.0.65",
+  "version": "3.0.66",
   "description": "Core utilities and runtime building blocks for UNS-based realtime transformers.",
   "type": "module",
   "license": "MIT",
@@ -36,6 +36,14 @@
     "./runtime/service-access.js": {
       "types": "./dist/runtime/service-access.d.ts",
       "import": "./dist/runtime/service-access.js"
+    },
+    "./runtime/virtual-attributes.js": {
+      "types": "./dist/runtime/virtual-attributes.d.ts",
+      "import": "./dist/runtime/virtual-attributes.js"
+    },
+    "./runtime/virtual-read.js": {
+      "types": "./dist/runtime/virtual-read.d.ts",
+      "import": "./dist/runtime/virtual-read.js"
     },
     "./runtime/catalog-publication.js": {
       "types": "./dist/runtime/catalog-publication.d.ts",

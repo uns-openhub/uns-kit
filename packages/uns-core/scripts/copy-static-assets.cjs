@@ -45,3 +45,15 @@ fs.mkdirSync(retainedExamples, { recursive: true });
 for (const name of ["measurement-worker.manifest.json", "index-worker.manifest.json"]) {
   fs.copyFileSync(path.resolve("../../examples/retained-store", name), path.join(retainedExamples, name));
 }
+
+// Only reviewed files, never developer credentials, databases or generated output.
+const apiExamples = path.resolve("dist/runtime/api-examples");
+fs.rmSync(apiExamples, { recursive: true, force: true });
+fs.mkdirSync(apiExamples, { recursive: true });
+fs.copyFileSync(path.resolve("../../examples/README.md"),path.join(apiExamples,"README.md"));
+for (const project of ["service-api/receive-forecast", "data-catalog/production-plan", "virtual-attributes/calculated-temperature", "virtual-attributes/production-forecast"]) {
+  fs.mkdirSync(path.join(apiExamples, project), { recursive: true });
+  for (const file of ["README.md", "package.json", "config-example.json", "example.mjs"]) {
+    fs.copyFileSync(path.resolve("../../examples", project, file), path.join(apiExamples, project, file));
+  }
+}

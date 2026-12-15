@@ -1,0 +1,12 @@
+{
+  "virtualAttributes": {
+    "protocol": 1,
+    "attributes": [
+      {
+        "id": "calculated-temperature",
+        "topic": "example/plant/line-1/furnace/zone/main/calculated-temperature",
+        "operationId": "calculate"
+      }
+    ]
+  }
+}

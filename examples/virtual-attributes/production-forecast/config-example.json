@@ -1,0 +1,12 @@
+{
+  "virtualAttributes": {
+    "protocol": 1,
+    "attributes": [
+      {
+        "id": "production-forecast",
+        "topic": "example/plant/line-1/furnace/schedule/main/forecast",
+        "operationId": "forecast"
+      }
+    ]
+  }
+}

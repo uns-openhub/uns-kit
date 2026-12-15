@@ -27,7 +27,7 @@ const unsApiPlugin: UnsProxyProcessPlugin = ({ define }) => {
         unsApiProxies: UnsApiProxy[];
       };
 
-      const unsApiProxy = new UnsApiProxy(internals.processName, instanceName, options);
+      const unsApiProxy = new UnsApiProxy(internals.processName, instanceName, options, internals.processMqttProxy);
       let owned = !this.usesStatefulHandover() || this.isActive();
       const deferredMetadata = new Map<string, string>();
       const publishMetadata = (topic: string, payload: string): Promise<unknown> | undefined => {
@@ -36,10 +36,11 @@ const unsApiPlugin: UnsProxyProcessPlugin = ({ define }) => {
       };
       if (this.usesStatefulHandover()) unsApiProxy.setOwnershipGate(() => owned);
       this.registerLifecycleParticipant({
-        onRelease: () => { owned = false; },
+        onRelease: () => { owned = false; unsApiProxy.refreshVirtualAvailability(); },
         drain: () => unsApiProxy.drainRequests(),
         onActivate: async () => {
           owned = true;
+          unsApiProxy.refreshVirtualAvailability();
           for (const [topic, payload] of deferredMetadata) await publishMetadata(topic, payload);
           deferredMetadata.clear();
         },
