@@ -1,4 +1,7 @@
 {
+  "uns": {
+    "processName": "example-calculated-temperature"
+  },
   "virtualAttributes": {
     "protocol": 1,
     "attributes": [

@@ -9,6 +9,17 @@ Agents must inspect the application's existing ownership and shutdown flow
 before editing it. The examples below describe the intended behavior, not a
 mechanical search-and-replace operation.
 
+## 3.0.67 - Optional on-demand Data and Table attributes
+
+Existing applications need no changes. For a virtual provider, declare the
+operations under `unsDatahub.serviceAccess.virtualAttributes` with service
+access protocol 2 and configure the topic bindings in `config.virtualAttributes`.
+An empty `requirements` list grants no background UNS access. Keep the provider
+on the managed API proxy and review configuration before launching it.
+See the two runnable projects in `dist/runtime/api-examples/virtual-attributes/`.
+The 3.0.66 development examples used a top-level declaration. Move it into
+`serviceAccess` before using a managed provider.
+
 ## 3.0.65 - Optional MQTT QoS changes during local handover
 
 A durable MQTT adapter can opt in by declaring

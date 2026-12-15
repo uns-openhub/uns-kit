@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 
+import { configuredServiceAccessDigest, deriveConfiguredUnsAccess, parseConfiguredServiceAccessDeclaration } from "../packages/uns-core/src/runtime/configured-service-access.js";
 import { VirtualProvider } from "../packages/uns-api/src/virtual-provider.js";
 import {
   VIRTUAL_JWT_AUDIENCE,
@@ -35,6 +36,18 @@ const attributes = [
   { id: "plan", topic: "demo/line/forecast", operationId: table.id },
 ];
 const configuration = { protocol: 1, attributes };
+it("reviews a virtual-only workload without any background UNS read or Catalog grant", () => {
+  const access = { protocol: 2, requirements: [], virtualAttributes: manifest };
+  const declared = parseConfiguredServiceAccessDeclaration(access);
+  expect(deriveConfiguredUnsAccess(declared, { virtualAttributes: configuration }).policy).toEqual({ scopes: [], accessRules: [] });
+  expect(bindVirtualAttributes(deployment.rttNode, declared.virtualAttributes, configuration)).toHaveLength(2);
+  expect(configuredServiceAccessDigest(access)).not.toBe(
+    configuredServiceAccessDigest({ ...access, virtualAttributes: { protocol: 1, operations: [data] } }),
+  );
+  expect(() => parseConfiguredServiceAccessDeclaration({ protocol: 2, requirements: [] })).toThrow("service_access_capability_required");
+  expect(() => parseConfiguredServiceAccessDeclaration({ ...access, virtualAttributes: { protocol: 1, operations: [] } })).toThrow();
+  expect(() => parseConfiguredServiceAccessDeclaration({ ...access, virtualAttributes: { ...manifest, endpoint: "external" } })).toThrow();
+});
 const [temp, plan] = bindVirtualAttributes(deployment.rttNode, manifest, configuration);
 const t = (n: number) => new Date(Date.UTC(2026, 11, 15, 8, n)).toISOString();
 const raw = { mode: "range", from: t(0), to: t(60), limit: 8 };

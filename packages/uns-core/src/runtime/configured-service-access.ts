@@ -8,6 +8,7 @@ import {
 } from "./catalog-publication.js";
 import { operatorDigest, operatorJson } from "./operator-api.js";
 import { serviceAccessReferencePathSchema, serviceAccessRuleSchema, serviceRuleWithin } from "./service-access.js";
+import { virtualManifestSchema } from "./virtual-attributes.js";
 
 /** Protocol 2 describes requests, never grants. Catalog sources do not grant direct UNS reads. */
 const requirement = z
@@ -29,7 +30,12 @@ const configuredHistorySource = catalogHistorySourceSchema
 const configuredOperation = catalogOperationSchema.extend({ sources: z.array(configuredHistorySource).min(1).max(16) }).strict();
 const configuredPublications = z.object({ protocol: z.literal(2), operations: z.array(configuredOperation).min(1).max(32) }).strict();
 const envelope = z
-  .object({ protocol: z.literal(2), requirements: z.array(requirement).max(32), publications: configuredPublications.optional() })
+  .object({
+    protocol: z.literal(2),
+    requirements: z.array(requirement).max(32),
+    publications: configuredPublications.optional(),
+    virtualAttributes: virtualManifestSchema.optional(),
+  })
   .strict();
 export type ConfiguredCatalogPublicationManifest = z.output<typeof configuredPublications>;
 export type ConfiguredServiceAccessDeclaration = Omit<z.output<typeof envelope>, "publications"> & {
@@ -61,7 +67,7 @@ function pointerSegments(pointer: string): string[] {
 export function parseConfiguredServiceAccessDeclaration(value: unknown): ConfiguredServiceAccessDeclaration {
   operatorJson(value);
   const parsed = envelope.parse(value);
-  if (!parsed.requirements.length && !parsed.publications) throw Error("service_access_capability_required");
+  if (!parsed.requirements.length && !parsed.publications && !parsed.virtualAttributes) throw Error("service_access_capability_required");
   const ids = new Set<string>();
   const requirements = parsed.requirements
     .map((item) => {
@@ -75,6 +81,7 @@ export function parseConfiguredServiceAccessDeclaration(value: unknown): Configu
     protocol: 2,
     requirements,
     ...(parsed.publications ? { publications: parseConfiguredCatalogPublicationManifest(parsed.publications) } : {}),
+    ...(parsed.virtualAttributes ? { virtualAttributes: parsed.virtualAttributes } : {}),
   };
 }
 

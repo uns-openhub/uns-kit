@@ -1,3 +1,4 @@
+import { deriveConfiguredUnsAccess, parseConfiguredServiceAccessDeclaration } from "@uns-kit/core/runtime/configured-service-access.js";
 import { bindVirtualAttributes } from "@uns-kit/core/runtime/virtual-attributes.js";
 import { executeVirtualRead } from "@uns-kit/core/runtime/virtual-read.js";
 import assert from "node:assert/strict";
@@ -36,7 +37,8 @@ export function forecast({ query, signal }) {
   };
 }
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url)));
-const manifest = pkg.unsDatahub.virtualAttributes;
+const declaration = parseConfiguredServiceAccessDeclaration(pkg.unsDatahub.serviceAccess);
+const manifest = declaration.virtualAttributes;
 
 export function register(api, config) {
   return api.registerVirtualAttributes({ manifest, configuration: config.virtualAttributes, handlers: { forecast } });
@@ -45,6 +47,7 @@ export function register(api, config) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   // Exercise the data function locally. Controller validates rights before managed dispatch.
   const config = JSON.parse(readFileSync(new URL("./config-example.json", import.meta.url)));
+  assert.deepEqual(deriveConfiguredUnsAccess(declaration, config).policy, { scopes: [], accessRules: [] });
   const [definition] = bindVirtualAttributes(pkg.name, manifest, config.virtualAttributes);
   const read = (query) => executeVirtualRead(definition, query, forecast);
 

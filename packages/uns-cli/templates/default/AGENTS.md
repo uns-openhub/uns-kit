@@ -10,6 +10,7 @@ Pointers for AI/code-assist tools when working in this generated project.
 - Installed docs (under `node_modules`):
   - `@uns-kit/core/README.md`
   - `@uns-kit/core/MIGRATIONS.md`
+  - `@uns-kit/core/dist/runtime/api-examples/README.md` for service endpoints, Catalog datasets and on-demand charts. Use service access protocol 2 for virtual attributes. Only request background UNS reads for configured source topics.
   - `@uns-kit/api/README.md` (if installed)
   - `@uns-kit/cron/README.md` (if installed)
   - `@uns-kit/cli/README.md` (if installed)

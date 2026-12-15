@@ -11,40 +11,44 @@
     "test": "node example.mjs"
   },
   "dependencies": {
-    "@uns-kit/core": "^3.0.66",
-    "@uns-kit/api": "^3.0.66"
+    "@uns-kit/core": "^3.0.67",
+    "@uns-kit/api": "^3.0.67"
   },
   "unsDatahub": {
     "schemaVersion": 1,
     "kind": "addon",
     "controllerCompatibility": ">=2 <3",
-    "virtualAttributes": {
-      "protocol": 1,
-      "operations": [
-        {
-          "id": "calculate",
-          "shape": "Data",
-          "valueType": "number",
-          "uom": "°C",
-          "description": "Calculated line temperature",
-          "reads": {
-            "latest": true,
-            "range": true,
-            "aggregates": [
-              "last",
-              "avg",
-              "min",
-              "max"
-            ]
-          },
-          "limits": {
-            "maxRows": 512,
-            "maxRangeMs": 86400000,
-            "maxBytes": 262144,
-            "timeoutMs": 1000
+    "serviceAccess": {
+      "protocol": 2,
+      "requirements": [],
+      "virtualAttributes": {
+        "protocol": 1,
+        "operations": [
+          {
+            "id": "calculate",
+            "shape": "Data",
+            "valueType": "number",
+            "uom": "°C",
+            "description": "Calculated line temperature",
+            "reads": {
+              "latest": true,
+              "range": true,
+              "aggregates": [
+                "last",
+                "avg",
+                "min",
+                "max"
+              ]
+            },
+            "limits": {
+              "maxRows": 512,
+              "maxRangeMs": 86400000,
+              "maxBytes": 262144,
+              "timeoutMs": 1000
+            }
           }
-        }
-      ]
+        ]
+      }
     }
   }
 }

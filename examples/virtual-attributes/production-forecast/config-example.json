@@ -1,4 +1,7 @@
 {
+  "uns": {
+    "processName": "example-production-forecast"
+  },
   "virtualAttributes": {
     "protocol": 1,
     "attributes": [

@@ -13,7 +13,11 @@ A service route, a Catalog offer and a virtual attribute each need a separate de
 ## Virtual attributes v1
 
 Use an API proxy from a managed launch. Register a provider once with
-`await api.registerVirtualAttributes({ manifest: pkg.unsDatahub.virtualAttributes, configuration: config.virtualAttributes, handlers })`.
+`await api.registerVirtualAttributes({ manifest: pkg.unsDatahub.serviceAccess.virtualAttributes, configuration: config.virtualAttributes, handlers })`.
+Use service access protocol 2 with an empty `requirements` array for a provider
+that computes values locally or reads its own database. This binds the reviewed
+package and instance to its launch without granting UNS reads. Declare each
+background UNS read separately when a calculation needs it.
 See the examples for the operation IDs and matching handler names. The manifest
 describes supported shapes and limits. The reviewed instance configuration
 binds stable attribute IDs to exact topics and operations. A package upgrade
