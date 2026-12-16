@@ -10,6 +10,7 @@ Pointers for AI/code-assist tools when working in this generated project.
 - Installed docs (under `node_modules`):
   - `@uns-kit/core/README.md`
   - `@uns-kit/core/MIGRATIONS.md`
+  - `@uns-kit/core/dist/runtime/api-examples/README.md` for service endpoints, Catalog datasets and on-demand charts. Use service access protocol 2 for virtual attributes. Only request background UNS reads for configured source topics.
   - `@uns-kit/api/README.md` (if installed)
   - `@uns-kit/cron/README.md` (if installed)
   - `@uns-kit/cli/README.md` (if installed)
@@ -40,6 +41,7 @@ Pointers for AI/code-assist tools when working in this generated project.
 
 - When crossing `<3.0.29` to `>=3.0.29`, configuration-owned process groups opt into shared protocol2/policy4. Keep business resources in the app, bind immutable snapshots and journal generations, use reviewed generation/version transitions, and preserve old journals/policies. Ordinary services and existing file groups need no migration.
 
+- Before choosing an API, consult `node_modules/@uns-kit/core/dist/runtime/api-examples/README.md`. Use a service route for receiving data, a Catalog publication for partner datasets, or a virtual attribute for on-demand chart data. Never publish virtual rows via MQTT.
 - For Service access adoption (SDK 3.0.47+), read `node_modules/@uns-kit/core/dist/runtime/service-access-guide.md` and its bundled `service-access-examples/`. Choose background API read versus caller-mediated catalog explicitly. Ship the declaration and preserve JWT/JWKS guards; use `ServiceTokenProvider` on each request. Never create identities, broaden user/source rules, change MQTT ACLs, copy human credentials or synthesize managed launch metadata as an automatic fix. Declaration, admin review and actual authority are separate.
 - Protocol-2 configured UNS paths (SDK 3.0.50+) are requests only. Require an explicitly supporting Controller, reviewed approval and loaded-configuration fencing; Controller 2.2.98 cannot use them. Do not convert an existing service or catalog grant automatically.
 - Configured catalog bindings use raw `config.json` and a separately reviewed catalog operation; they grant no direct UNS access. Use SDK 3.0.52+ to reject known credential-field pointers and require matching Controller/broker support before migration.

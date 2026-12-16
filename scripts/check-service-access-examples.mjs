@@ -32,6 +32,18 @@ try {
     JSON.stringify({ name: "service-access-example-check", version: "1.0.0", private: true, type: "module", dependencies }),
   );
   run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false"], consumer);
+  const apiExamples = path.join(consumer, "node_modules/@uns-kit/core/dist/runtime/api-examples");
+  const copy = path.join(consumer, "api-examples");
+  await cp(apiExamples,copy,{recursive:true});
+  for (const project of ["service-api/receive-forecast", "data-catalog/production-plan", "virtual-attributes/calculated-temperature", "virtual-attributes/production-forecast"]) {
+    for (const file of ["README.md", "package.json", "config-example.json", "example.mjs"]) {
+      const expected=await readFile(path.join(root,"examples",project,file));
+      if(!expected.equals(await readFile(path.join(copy,project,file)))) throw Error("Stale packaged API example "+project+"/"+file);
+    }
+    const dir=path.join(copy,project);
+    run("node",["example.mjs"],dir);
+    console.info("Verified installed API example "+project);
+  }
   // Test the files from the actual core archive, not the monorepo source tree.
   const bundled = path.join(consumer, "node_modules/@uns-kit/core/dist/runtime/service-access-examples");
   const examples = path.join(consumer, "examples/service-access");

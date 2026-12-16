@@ -25,13 +25,14 @@ export class OperatorJwtVerifier {
   constructor(
     private readonly url?: string,
     private readonly fetcher: typeof fetch = fetch,
+    private readonly purpose = { type: OPERATOR_JWT_TYPE as string, audience: OPERATOR_JWT_AUDIENCE as string },
   ) {}
   async verify(token: string): Promise<Record<string, unknown>> {
     const decoded = jwt.decode(token, { complete: true });
     if (
       !decoded ||
       decoded.header.alg !== OPERATOR_JWT_ALGORITHM ||
-      decoded.header.typ !== OPERATOR_JWT_TYPE ||
+      decoded.header.typ !== this.purpose.type ||
       typeof decoded.header.kid !== "string" ||
       decoded.header.kid.length > 256 ||
       !this.url
@@ -42,7 +43,7 @@ export class OperatorJwtVerifier {
     if (keys.length !== 1) throw new OperatorApiError("operator_jwt_key_unavailable", 401);
     try {
       const key = createPublicKey({ key: keys[0] as never, format: "jwk" });
-      const claims = jwt.verify(token, key, { algorithms: [OPERATOR_JWT_ALGORITHM], audience: OPERATOR_JWT_AUDIENCE, maxAge: "30s" });
+      const claims = jwt.verify(token, key, { algorithms: [OPERATOR_JWT_ALGORITHM], audience: this.purpose.audience, maxAge: "30s" });
       if (!claims || typeof claims !== "object") throw new Error("invalid");
       return claims;
     } catch {

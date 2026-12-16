@@ -5,6 +5,18 @@
 Note: Apps built with uns-kit are intended to be managed by the **UNS OpenHub controller**.
 For the MQTT topic registry published by the API plugin, see `../../docs/uns-topics.md`.
 
+## Choose an API
+
+| Consumer | Use | Installed example |
+| --- | --- | --- |
+| A caller submitting a forecast or managing a service | Service route with its own grants | `service-api/receive-forecast` |
+| A partner finding and exporting a documented dataset | Data Catalog offer with an approved publication | `data-catalog/production-plan` |
+| A user reading or plotting a computed UNS attribute | On-demand Data or Table provider | `virtual-attributes/calculated-temperature` and `virtual-attributes/production-forecast` |
+
+Find all four projects in `node_modules/@uns-kit/core/dist/runtime/api-examples/`.
+Run `node example.mjs` in a copied example with the SDK installed.
+A service route, a Catalog offer and a virtual attribute each need a separate declaration and authorization.
+
 ## uns-kit in context
 
 | Package                                                                               | Description                                                                 |
