@@ -47,6 +47,8 @@ const aggregate = z.enum(["last", "avg", "min", "max", "sum"]);
 export type VirtualAggregate = z.infer<typeof aggregate>;
 const base = {
   id,
+  // Native cadence for chart gap detection. GraphQL Int is signed 32-bit.
+  expectedIntervalMs: positive.max(2_147_483_647).optional(),
   description,
   reads: z.object({ latest: z.boolean(), range: z.boolean(), aggregates: z.array(aggregate).max(5) }).strict(),
   limits: z

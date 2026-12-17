@@ -12,6 +12,8 @@ A service route, a Catalog offer and a virtual attribute each need a separate de
 
 ## Virtual attributes v1
 
+For regularly spaced Data or Table rows, declare the optional operation field `expectedIntervalMs` in the package manifest. The forecast example uses 900000 for 15 minutes. Explore uses it for line gaps. It does not schedule collection, change query buckets or fill missing values. Omit it for irregular data. Upgrade the Controller and other definition readers before publishing this field because older schemas are strict.
+
 Use an API proxy from a managed launch. Register a provider once with
 `await api.registerVirtualAttributes({ manifest: pkg.unsDatahub.serviceAccess.virtualAttributes, configuration: config.virtualAttributes, handlers })`.
 Use service access protocol 2 with an empty `requirements` array for a provider

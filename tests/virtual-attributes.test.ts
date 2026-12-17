@@ -36,6 +36,15 @@ const attributes = [
   { id: "plan", topic: "demo/line/forecast", operationId: table.id },
 ];
 const configuration = { protocol: 1, attributes };
+it("preserves optional native intervals for Data and Table without changing legacy definitions", () => {
+  const bind = (expectedIntervalMs: number) => bindVirtualAttributes("test", {
+    ...manifest, operations: manifest.operations.map(op => ({ ...op, expectedIntervalMs })),
+  }, configuration);
+  expect(bind(900_000).map(d => d.operation.expectedIntervalMs)).toEqual([900_000, 900_000]);
+  for (const op of bindVirtualAttributes("test", manifest, configuration))
+    expect(op.operation).not.toHaveProperty("expectedIntervalMs");
+  for (const invalid of [-1, 0, 0.5, 2_147_483_648]) expect(() => bind(invalid)).toThrow();
+});
 it("reviews a virtual-only workload without any background UNS read or Catalog grant", () => {
   const access = { protocol: 2, requirements: [], virtualAttributes: manifest };
   const declared = parseConfiguredServiceAccessDeclaration(access);

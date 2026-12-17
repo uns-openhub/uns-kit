@@ -27,6 +27,7 @@
           {
             "id": "forecast",
             "shape": "Table",
+            "expectedIntervalMs": 900000,
             "description": "Planned power and stops for the furnace",
             "columns": {
               "plannedPower": {
