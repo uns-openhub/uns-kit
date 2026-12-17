@@ -8,7 +8,6 @@ import { createRequire } from "node:module";
 import process from "node:process";
 import readline from "node:readline/promises";
 import { promisify } from "node:util";
-import * as azdev from "azure-devops-node-api";
 import type { IGitApi } from "azure-devops-node-api/GitApi.js";
 import type { GitRepository } from "azure-devops-node-api/interfaces/GitInterfaces.js";
 import {
@@ -34,6 +33,18 @@ async function main(): Promise<void> {
 
   if (!command || command === "help" || command === "--help" || command === "-h") {
     printHelp();
+    return;
+  }
+
+  if (command === "pack") {
+    try {
+      if (args.length > 2 || args[1]?.startsWith("-")) throw Error("Usage: uns-kit pack [dir]");
+      const { packService } = await import("./pack.js");
+      await packService(args[1]);
+    } catch (error) {
+      console.error((error as Error).message);
+      process.exitCode = 1;
+    }
     return;
   }
 
@@ -185,6 +196,7 @@ function printHelp(): void {
     `\nuns-kit v${cliVersion}\n` +
     "\nUsage: uns-kit <command> [options]\n" +
     "\nCommands:\n" +
+    "  pack [dir]              Build a portable .uns.zip service package without Git\n" +
     "  create <name>           Scaffold a new UNS application\n" +
     "  create --bundle <path>  Scaffold a new UNS application from service.bundle.json\n" +
     "  configure [dir] [features...] Configure multiple templates (--all, --overwrite)\n" +
@@ -290,6 +302,7 @@ async function createProjectFromBundle(options: CreateCommandOptions): Promise<v
   const result = await scaffoldTsProject(bundle.metadata.name, targetDir, {
     allowExisting: options.allowExisting,
     templateName: bundle.scaffold.template,
+    initializeGit: bundle.scaffold.features.some((name) => resolveBundleConfigureFeatureName(name) === "devops"),
   });
 
   await writeBundlePublisherExample(targetDir, bundle);
@@ -302,7 +315,7 @@ async function createProjectFromBundle(options: CreateCommandOptions): Promise<v
 async function scaffoldTsProject(
   projectName: string,
   targetDir: string,
-  options: { allowExisting?: boolean; templateName?: string } = {},
+  options: { allowExisting?: boolean; templateName?: string; initializeGit?: boolean } = {},
 ): Promise<{ packageName: string; initializedGit: boolean }> {
   await ensureTargetDir(targetDir, { allowExisting: options.allowExisting });
 
@@ -320,7 +333,7 @@ async function scaffoldTsProject(
   await patchPackageJson(targetDir, packageName);
   await patchConfigJson(targetDir, packageName);
   await replacePlaceholders(targetDir, packageName);
-  const initializedGit = await initGitRepository(targetDir);
+  const initializedGit = options.initializeGit === false ? false : await initGitRepository(targetDir);
 
   return { packageName, initializedGit };
 }
@@ -423,6 +436,7 @@ async function main(): Promise<void> {
   const processName = config.uns.processName ?? ${processName};
   const unsProcess = new UnsProxyProcess(config.infra.host ?? "localhost", {
     processName,
+    ...(config.infra.port !== undefined ? { port: config.infra.port } : {}),
   });
   activeProcess = unsProcess;
   const shutdown = (signal: NodeJS.Signals): void => {
@@ -441,6 +455,7 @@ async function main(): Promise<void> {
     "defaultOutput",
     config.uns.instanceMode ?? "wait",
     config.uns.handover ?? true,
+    config.output?.port !== undefined ? { port: config.output.port } : {},
   );
 
   const time = new Date().toISOString() as ISO8601;
@@ -1802,6 +1817,7 @@ async function resolveAzureGitApi(organization: string): Promise<{ gitApi: IGitA
 }
 
 async function createAzureGitApi(organization: string, personalAccessToken: string): Promise<IGitApi> {
+  const azdev = await import("azure-devops-node-api");
   const authHandler = azdev.getPersonalAccessTokenHandler(personalAccessToken);
   const connection = new azdev.WebApi(`https://dev.azure.com/${organization}`, authHandler);
   await connection.connect();

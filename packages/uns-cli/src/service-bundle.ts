@@ -169,7 +169,7 @@ export function generateAgentsMarkdown(bundle: ServiceBundle): string {
   const lines = [
     "# AGENTS",
     "",
-    "> This repository was bootstrapped from `service.bundle.json`. Regenerate derived docs from the bundle instead of treating this file as the source of truth.",
+    "> This project was bootstrapped from `service.bundle.json`. Regenerate derived docs from the bundle instead of treating this file as the source of truth.",
     "",
     "## Service",
     ...renderKeyValueList([

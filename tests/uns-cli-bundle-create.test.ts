@@ -16,6 +16,21 @@ describe("uns-kit create --bundle", () => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
+  it("creates a local project without probing Git or configuring Azure", async () => {
+    const workdir = await makeTempDir();
+    const bundlePath = await writeBundle(workdir, { repository: undefined });
+    const result = runTsCli(workdir, ["create", "--bundle", bundlePath], { PATH: workdir });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout + result.stderr).not.toMatch(/Git not found|git status|Azure DevOps/i);
+    const target = path.join(workdir, "uns-example-service");
+    expect(existsSync(path.join(target, ".git"))).toBe(false);
+    expect(existsSync(path.join(target, "azure-pipelines.yml"))).toBe(false);
+    expect(JSON.parse(await readFile(path.join(target, "config.json"), "utf8"))).not.toHaveProperty("devops");
+    expect(await readFile(path.join(target, "service.bundle.json"), "utf8")).toBe(await readFile(bundlePath, "utf8"));
+    expect(await readFile(path.join(target, "SERVICE_SPEC.md"), "utf8")).toContain("Criterion 1");
+    expect(await readFile(path.join(target, "AGENTS.md"), "utf8")).toContain("Guardrail 1");
+  });
+
   it("creates a TypeScript project from a valid bundle", async () => {
     const workdir = await makeTempDir();
     const bundlePath = await writeBundle(workdir, {
@@ -114,6 +129,8 @@ describe("uns-kit create --bundle", () => {
 
     const indexTs = await readFile(path.join(targetDir, "src", "index.ts"), "utf8");
     expect(indexTs).toContain("createUnsMqttProxy");
+    expect(indexTs).toContain("config.infra.port");
+    expect(indexTs).toContain("config.output?.port");
     expect(indexTs).not.toContain("createMqttProxy");
     expect(indexTs).toContain('process.once("SIGINT"');
     expect(indexTs).toContain('process.once("SIGTERM"');
@@ -263,11 +280,11 @@ describe("uns-kit create --bundle", () => {
   });
 });
 
-function runTsCli(cwd: string, args: string[]) {
+function runTsCli(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   return spawnSync(process.execPath, [tsxCliPath, cliEntry, ...args], {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, NO_COLOR: "1" },
+    env: { ...process.env, ...env, NO_COLOR: "1" },
   });
 }
 

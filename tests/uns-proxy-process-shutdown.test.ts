@@ -13,6 +13,7 @@ function createProcessForShutdown(proxyStops: ProxyStop[], processMqttStop = vi.
   process.shutdownPromise = null;
   process.statusMonitor = { stop: statusMonitorStop, publishInactiveStatus };
   process.mqttInputHandler = undefined;
+  process.mqttSubscriptions = new Map();
   process.unsMqttProxies = proxyStops;
   process.unsApiProxies = [];
   process.lifecycleParticipants = [];

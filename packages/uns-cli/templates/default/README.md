@@ -4,6 +4,15 @@ Generated with `@uns-kit/cli`.
 
 Requires Node.js 22+ and pnpm (see `packageManager` in package.json).
 
+## Local check
+
+If the project contains `service.bundle.json`, start with `SERVICE_SPEC.md` and `AGENTS.md`.
+Use a local MQTT broker for the example. Set both `infra` and `output` in `config.json`
+to its host and port. Run `pnpm install`, `pnpm run build` and `pnpm start`.
+The default `wait` mode allows 25 seconds to detect an existing active publisher.
+An interval publisher example sends one sample per output. The interval describes
+the signal and does not schedule repeated messages.
+
 ## Choose an API
 
 | Consumer | Use | Installed example |
@@ -151,7 +160,6 @@ MQTT username/password and broker ACLs remain separate from these API rights.
 - Install additional plugins: `pnpm add @uns-kit/api` etc.
 - Create MQTT proxies inside `src/index.ts`.
 - Extend `src/config/project.config.extension.ts` with project-specific sections and run `pnpm run generate-config-schema` (reload your editor's TS server afterward if completions lag).
-- Run `uns-kit configure-devops` to add the Azure DevOps pull-request tooling.
 - Run `uns-kit configure-vscode` to copy workspace/launch configuration for VS Code.
 - Run `uns-kit configure-codegen` to scaffold GraphQL code generation and UNS refresh scripts.
 - Run `pnpm run sync-uns-schema -- --controller-url ... --token ...` to pull `uns-dictionary.json` and `uns-measurements.json` from the controller export into this project, then regenerate the typed files automatically.

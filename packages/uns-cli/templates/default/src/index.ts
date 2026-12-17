@@ -8,6 +8,7 @@ async function main(): Promise<void> {
   const processName = config.uns.processName ?? "__APP_NAME__";
   const unsProcess = new UnsProxyProcess(config.infra.host ?? "localhost", {
     processName,
+    ...(config.infra.port !== undefined ? { port: config.infra.port } : {}),
   });
   activeProcess = unsProcess;
   const shutdown = (signal: NodeJS.Signals): void => {
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
     "defaultOutput",
     config.uns.instanceMode ?? "wait",
     config.uns.handover ?? true,
+    config.output?.port !== undefined ? { port: config.output.port } : {},
   );
 
   const time = new Date().toISOString() as ISO8601;

@@ -16,6 +16,28 @@ Find all four projects in `node_modules/@uns-kit/core/dist/runtime/api-examples/
 Run `node example.mjs` in a copied example with the SDK installed.
 A service route, a Catalog offer and a virtual attribute each need a separate declaration and authorization.
 
+## Package a TypeScript service without Git
+
+Run `uns-kit pack` in the project directory, or `uns-kit pack ./demo-meter`.
+The CLI reads the project without running its scripts. It creates
+`<name>-<version>.uns.zip` beside package.json and prints its SHA-256 digest.
+Keep that exact ZIP for reinstallation. Bump the version before changing its contents.
+
+Version 1 accepts an OpenHub add-on with an x.y.z version, a build script,
+`src/index.ts`, `tsconfig.json` and `pnpm-lock.yaml`. The archive contains
+source, the dependency lock, metadata and selected optional files, including
+`config-example.json` and `service.bundle.json`. The limit is 512 files and
+2 MiB including the manifest and ZIP headers. The CLI skips local environment
+files, config.json, deployment profiles, Git metadata, build output and dependencies.
+Review source, examples and the bundle for embedded secrets before sharing them.
+
+In a compatible Controller, an administrator can use **Micro services → Create
+instance… → Upload package…**. Compare the digest with the CLI output and
+import only code you trust. Import adds the version to the cluster catalog.
+Installation runs package scripts on the selected controllers and needs registry
+access or a populated pnpm cache. Configuration, access approval and starting
+the instance remain separate. No repository connection or Git client is required.
+
 ## uns-kit in context
 
 | Package | Description |
@@ -29,7 +51,7 @@ A service route, a Catalog offer and a virtual attribute each need a separate de
 
 - Node.js 22 or newer
 - `pnpm`, `npm`, or `yarn`
-- `git` on PATH (used to initialise new projects and for `configure-devops`)
+- Git is optional for local projects. The separate `configure-devops` command requires Git.
 
 ## Create a new project
 
@@ -64,6 +86,18 @@ uns-kit create --bundle ./service.bundle.json
 uns-kit create --bundle ./service.bundle.json --dest ./my-dir
 uns-kit create --bundle ./service.bundle.json --dest . --allow-existing
 ```
+
+For a local project, omit `repository` and leave `devops` out of `scaffold.features`.
+The CLI skips Git entirely and creates no Azure pipeline. No repository account or token is needed.
+Existing bundles that explicitly request `devops` still use their Azure organization and project.
+Choosing a repository or publishing the project is a separate step.
+
+Run `pnpm install` and `pnpm run build` inside the generated directory.
+Set `infra.host` and `infra.port` for process messages and `output.host` and `output.port`
+for measurements in your local `config.json`, then run `pnpm start`.
+The default `wait` mode allows 25 seconds for activation. The interval publisher sends one sample per declared output at startup. Its value is
+a placeholder. Implement and verify the calculation in `src/index.ts` using the
+acceptance criteria in `SERVICE_SPEC.md`.
 
 Bundle-driven create uses `service.bundle.json` as the source of truth. The CLI scaffolds the base app, copies the bundle into the project root, generates `SERVICE_SPEC.md` and `AGENTS.md`, and applies supported bundle features (`vscode`, `devops`, etc.). Only bundles with `scaffold.stack = "ts"` are accepted by this CLI; use `uns-kit-py` for Python bundles.
 
