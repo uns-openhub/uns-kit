@@ -91,7 +91,7 @@ await proxy.flush();
 
 `publishMqttMessage()` resolves when the message is accepted into the local bounded publisher queue, not when the broker confirms it. Queue-full is reported immediately to the caller. Broker publish failures are emitted later on the proxy `error` event, so use `await proxy.flush()` before shutdown or before assuming all accepted messages were published.
 
-The generated `src/index.ts` is a long-running service. It keeps the UNS process active after the startup publish and calls `UnsProxyProcess.shutdown()` from `SIGINT` and `SIGTERM` handlers. For process-owned MQTT proxies, use that process-level shutdown path instead of stopping the same proxy separately.
+The generated `src/index.ts` is a long-running service. It stays active after publishing the startup message. `unsProcess.installSignalHandlers({ retainOnFailure: true })` handles both `SIGINT` and `SIGTERM`. The SDK drains accepted work, shuts down its proxies and exits cleanly even with a PM2 IPC channel open. If the drain fails, the SDK logs the failure and allows a retry while the process is alive. PM2 can still enforce its stop timeout. Keep a single signal handler owner and let the process close its own MQTT proxies.
 
 ## Schema System Metadata
 

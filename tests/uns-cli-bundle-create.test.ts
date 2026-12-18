@@ -11,6 +11,14 @@ const tsxCliPath = require.resolve("tsx/cli");
 const cliEntry = path.resolve(process.cwd(), "packages/uns-cli/src/index.ts");
 const tempDirs: string[] = [];
 
+function expectSdkShutdown(source: string) {
+  expect(source.match(/unsProcess\.installSignalHandlers\(/g)).toHaveLength(1);
+  expect(source).toContain("unsProcess.installSignalHandlers({ retainOnFailure: true });");
+  expect(source).not.toMatch(/process\.(on|once)\(["']SIG(INT|TERM)["']/);
+  expect(source).not.toContain("process.exit(");
+  expect(source).toContain("await activeProcess?.shutdown()");
+}
+
 describe("uns-kit create --bundle", () => {
   afterEach(async () => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
@@ -132,8 +140,7 @@ describe("uns-kit create --bundle", () => {
     expect(indexTs).toContain("config.infra.port");
     expect(indexTs).toContain("config.output?.port");
     expect(indexTs).not.toContain("createMqttProxy");
-    expect(indexTs).toContain('process.once("SIGINT"');
-    expect(indexTs).toContain('process.once("SIGTERM"');
+    expectSdkShutdown(indexTs);
     expect(indexTs).not.toContain("await mqttOutput.stop()");
   });
 
@@ -181,7 +188,7 @@ describe("uns-kit create --bundle", () => {
     expect(indexTs).toContain('"expectedIntervalMs": 5000');
     expect(indexTs).toContain('validityMode: "interval"');
     expect(indexTs).toContain("expectedIntervalMs: output.expectedIntervalMs");
-    expect(indexTs).toContain('process.once("SIGINT"');
+    expectSdkShutdown(indexTs);
     expect(indexTs).not.toContain("await mqttOutput.stop()");
 
     const serviceSpec = await readFile(path.join(targetDir, "SERVICE_SPEC.md"), "utf8");
@@ -269,7 +276,7 @@ describe("uns-kit create --bundle", () => {
     expect(existsSync(path.join(workdir, "legacy-app", "package.json"))).toBe(true);
     expect(existsSync(path.join(workdir, "legacy-app", "service.bundle.json"))).toBe(false);
     const indexTs = await readFile(path.join(workdir, "legacy-app", "src", "index.ts"), "utf8");
-    expect(indexTs).toContain('process.once("SIGINT"');
+    expectSdkShutdown(indexTs);
     expect(indexTs).not.toContain("await mqttOutput.stop()");
     const packageJson = JSON.parse(await readFile(path.join(workdir, "legacy-app", "package.json"), "utf8"));
     expect(packageJson.unsDatahub).toEqual({

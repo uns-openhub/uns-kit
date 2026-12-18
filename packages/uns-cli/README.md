@@ -29,6 +29,16 @@ source, the dependency lock, metadata and selected optional files, including
 `config-example.json` and `service.bundle.json`. The limit is 512 files and
 2 MiB including the manifest and ZIP headers. The CLI skips local environment
 files, config.json, deployment profiles, Git metadata, build output and dependencies.
+If your service needs custom settings, provide a credential-free
+`config-example.json` in the project root (JSON object, up to 64 KiB). Otherwise
+`pack` inserts the CLI's built-in OpenHub template with your package name into
+the ZIP. A Controller with uploaded template support fills the empty `infra`
+section with its broker host and port and supplies the missing UNS API URLs.
+For older Controllers provide an explicit example with the required settings.
+The CLI does not copy your project's production profile or write a file back
+to the project. Check the broker and Controller addresses in the preview before
+starting the service on a non-standard deployment.
+
 Review source, examples and the bundle for embedded secrets before sharing them.
 
 In a compatible Controller, an administrator can use **Micro services → Create

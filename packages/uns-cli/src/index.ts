@@ -439,16 +439,7 @@ async function main(): Promise<void> {
     ...(config.infra.port !== undefined ? { port: config.infra.port } : {}),
   });
   activeProcess = unsProcess;
-  const shutdown = (signal: NodeJS.Signals): void => {
-    console.log("Received " + signal + "; shutting down UNS process '" + processName + "'.");
-    void unsProcess.shutdown().catch((error: unknown) => {
-      const reason = error instanceof Error ? error : new Error(String(error));
-      console.error("UNS process '" + processName + "' shutdown failed: " + reason.message);
-      process.exitCode = 1;
-    });
-  };
-  process.once("SIGINT", () => shutdown("SIGINT"));
-  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  unsProcess.installSignalHandlers({ retainOnFailure: true });
 
   const mqttOutput = await unsProcess.createUnsMqttProxy(
     config.output?.host ?? "localhost",

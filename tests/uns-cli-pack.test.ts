@@ -40,7 +40,15 @@ describe("uns-kit pack", () => {
     const out = join(root,"demo-meter-1.2.3.uns.zip");
     const bytes = await readFile(out);
     expect(bytes.includes("LOCAL_ONLY")).toBe(false);
-    expect(verifyServicePackage(bytes).files).toEqual(fixture());
+    const unpacked = verifyServicePackage(bytes).files;
+    const template = JSON.parse(unpacked.get("config-example.json")!.toString());
+    expect(template).toEqual({
+      uns: { processName: pkg.name, instanceMode: "wait", env: "prod" },
+      infra: {},
+    });
+    expect(unpacked.delete("config-example.json")).toBe(true);
+    expect(unpacked).toEqual(fixture());
+    await expect(readFile(join(root, "config-example.json"))).rejects.toMatchObject({code: "ENOENT"});
     expect(run().status).toBe(0);
     await writeFile(join(root,"src/index.ts"), "new code");
     expect(run().status).not.toBe(0);
@@ -48,6 +56,29 @@ describe("uns-kit pack", () => {
     await symlink("../.env", join(root,"src/linked.ts"));
     expect(run().stderr).toContain("Cannot package links");
   }, 20000);
+
+  it("preserves explicit examples and rejects unusable templates or links", async () => {
+    const { packService } = await import("../packages/uns-cli/src/pack.js");
+    const root = await mkdtemp(join(tmpdir(), "service-template-"));
+    roots.push(root);
+    await mkdir(join(root, "src"));
+    for (const [file, contents] of fixture()) await writeFile(join(root, file), contents);
+    const file = join(root, "config-example.json");
+    await writeFile(file, "private-values-are-not-printed");
+    await expect(packService(root)).rejects.toThrow(/^Invalid JSON in config-example\.json\.$/);
+    for (const bad of ["[]", "null", "{", " ".repeat(65536) + "{}"]) {
+      await writeFile(file, bad);
+      await expect(packService(root)).rejects.toThrow();
+    }
+    const custom = Buffer.from('{"meter":{"interval":15}}');
+    await writeFile(file, custom);
+    await packService(root);
+    const zip = await readFile(join(root, "demo-meter-1.2.3.uns.zip"));
+    expect(verifyServicePackage(zip).files.get("config-example.json")).toEqual(custom);
+    await rm(file);
+    await symlink("package.json", file);
+    await expect(packService(root)).rejects.toThrow("Cannot package links");
+  });
 
   it("rejects altered content, altered directory records and trailing bytes", () => {
     const {bytes} = buildServicePackage(fixture());
