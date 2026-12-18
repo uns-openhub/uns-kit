@@ -440,29 +440,41 @@ class UnsProxyProcess {
     const file = grantFile || managedGrantFile;
     if (!file || this.queuedHandoverRecovery || (this.queuedHandoverTarget && !grantFile)) return;
     const runtime = this.queuedHandover;
-    let peer: { close(): void } | undefined;
+    const initialTarget = this.queuedHandoverTarget;
+    let peer: ReturnType<MqttProxy["startQueuedMqttHandover"]> | undefined;
+    let warned = false;
     const poll = setInterval(() => {
-      if (!this.processMqttProxy.isConnected) return;
+      if (!this.processMqttProxy.isConnected || (peer && !peer.completed)) return;
       try {
         const grant = readQueuedMqttHandoverGrant(file);
         if (!grant) return;
-        const { binding } = grant.approval;
-        if (grant.role === "target"
-          ? !this.queuedHandoverTarget || binding.targetLaunchId !== launchId ||
-            retainedStoreDigest(binding) !== retainedStoreDigest(this.queuedHandoverTarget)
-          : binding.sourceLaunchId !== launchId || this.queuedHandoverTarget || this.queuedHandoverRecovery) {
-          if (!grantFile) return;
-          throw Error("Queued MQTT handover grant does not match the local launch");
+        const { binding, inputQos } = grant.approval;
+        if (grant.role === "target") {
+          if (peer) return; // The previous target grant may still be on disk.
+          if (!initialTarget ||
+              retainedStoreDigest(binding) !== retainedStoreDigest(initialTarget))
+            throw Error("Unexpected queued MQTT target");
+        } else {
+          // A released target may become a source only for a new operation on
+          // this same launch and store. Never replace an unfinished transfer.
+          if (initialTarget && (!peer?.completed ||
+              binding.operationId === initialTarget.operationId || binding.targetLaunchId === initialTarget.sourceLaunchId ||
+              binding.sourceQueueIdentity !== initialTarget.targetQueueIdentity)) return;
         }
-        runtime.close();
-        peer = this.processMqttProxy.startQueuedMqttHandover({
+        if (!runtime.acceptsMqttGrant(binding, grant.role, inputQos?.[grant.role] ?? 1))
+          throw Error("Incompatible queued MQTT input or store");
+        const next = this.processMqttProxy.startQueuedMqttHandover({
           grant, runtime, fenceDrainedSource: adapter.fenceDrainedSource,
           onError: () => logger.warn("Queued MQTT handover transport needs reconciliation."),
         });
-        clearInterval(poll);
+        runtime.close();
+        peer?.close();
+        peer = next;
+        warned = false;
+        if (grant.role === "source") clearInterval(poll);
       } catch {
-        clearInterval(poll);
-        logger.error("Queued MQTT handover enrollment declined.");
+        if (!warned) logger.error("Queued MQTT handover enrollment declined.");
+        warned = true;
       }
     }, 750);
     poll.unref();

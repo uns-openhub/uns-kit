@@ -82,6 +82,12 @@ it.skipIf(!endpoint)(
       await vi.waitFor(() => expect(onFailure).toHaveBeenCalledOnce());
       await initial.close();
       expect(acks).toEqual([]);
+      // Reusing this session for a 0 -> 1 transition would replay the old owner's backlog.
+      const staleAdmission = vi.fn(async () => {});
+      const wrongSession = new DurableMqttInput({ ...options, admit: staleAdmission, onFailure: vi.fn() });
+      await expect(wrongSession.open("fresh")).rejects.toThrow("fresh persistent MQTT session");
+      await wrongSession.close();
+      expect(staleAdmission).not.toHaveBeenCalled();
       const resumed = successor.open(true);
       await vi.waitFor(() => expect(first).toBe(true));
       expect(acks).toEqual([]);

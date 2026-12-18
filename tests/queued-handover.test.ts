@@ -163,6 +163,28 @@ function fixture() {
 }
 
 describe("launch-correlated queued handover", () => {
+  it("checks the live launch, store, input and adapter opt-in before switching MQTT peers", () => {
+    const f = fixture();
+    try {
+      const runtime = new QueuedHandoverRuntime(f.sourceOptions);
+      const accepted = { ...f.binding, acceptedInputLoss: true } as const;
+      expect(runtime.acceptsMqttGrant(f.binding, "source", 1)).toBe(true);
+      expect(runtime.acceptsMqttGrant(f.binding, "source", 0)).toBe(false);
+      expect(runtime.acceptsMqttGrant(accepted, "source", 1)).toBe(false);
+      expect(runtime.acceptsMqttGrant({ ...f.binding, sourceLaunchId: "other" }, "source", 1)).toBe(false);
+      expect(runtime.acceptsMqttGrant({ ...f.binding, sourceQueueIdentity: digest("other") }, "source", 1)).toBe(false);
+      const adapter = f.sourceOptions.adapter;
+      const mixed = new QueuedHandoverRuntime({
+        ...f.sourceOptions,
+        adapter: { ...adapter, inputBoundary: { ...adapter.inputBoundary!, acceptsMqttQosChange: true } },
+      });
+      expect(mixed.acceptsMqttGrant(accepted, "source", 1)).toBe(true);
+      expect(mixed.acceptsMqttGrant(accepted, "source", 0)).toBe(false);
+    } finally {
+      f.records.close();
+    }
+  });
+
   it.each([false, true])("binds QoS 0 loss acceptance and gap endpoints when release fault=%s", async (injectReleaseFault) => {
     const f = fixture();
     const now = f.binding.expiresAt - 60_000;

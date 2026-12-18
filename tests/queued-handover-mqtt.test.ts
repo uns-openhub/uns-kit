@@ -19,6 +19,7 @@ function binding(): QueuedHandoverBinding {
 
 class ConnectedBrokerClient extends EventEmitter {
   connected = true;
+  unsubscribeAsync = vi.fn(async () => {});
   subscribeAsync = vi.fn(async () => [{ qos: 1 }]);
   publishAsync = vi.fn(async (_topic: string, _message: string) => {});
 }
@@ -55,7 +56,7 @@ it("authenticates the operation, topic, launch and payload without disclosing gr
   } finally { peer.close(); }
 });
 
-it("rejects QoS 0 loss approval and a source without an application write fence", () => {
+it("rejects unscoped loss approval and a source without an application write fence", () => {
   const operation = binding();
   expect(() => createQueuedMqttHandoverApproval({ ...operation, acceptedInputLoss: true })).toThrow();
   const grants = createQueuedMqttHandoverApproval(operation);
@@ -63,6 +64,42 @@ it("rejects QoS 0 loss approval and a source without an application write fence"
     client: new ConnectedBrokerClient() as unknown as MqttClient, grant: grants.source,
     runtime: { status: vi.fn(), respond: vi.fn() },
   })).toThrow(/source fence/);
+});
+
+it.each([
+  [0, 0], [0, 1], [1, 0], [1, 1],
+] as const)("binds the signed approval to the reviewed %i -> %i inputs", async (source, target) => {
+  const operation = binding();
+  const gap = source === 0 || target === 0;
+  const accepted = { ...operation, acceptedInputLoss: true as const };
+  expect(() => createQueuedMqttHandoverApproval(gap ? operation : accepted, { source, target })).toThrow();
+  const grants = createQueuedMqttHandoverApproval(gap ? accepted : operation, { source, target });
+  const observer = observeQueuedMqttHandover(grants.approval);
+  const client = new ConnectedBrokerClient();
+  const status: QueuedHandoverStatus = {
+    protocol: 1, phase: "ready", observedAt: Date.now(),
+    inputBoundary: source === 0 ? "mqtt-qos0-gap-v1" : "durable-replay-v1",
+    launchId: operation.sourceLaunchId, queueIdentity: operation.sourceQueueIdentity, queues: [],
+  };
+  const peer = startQueuedMqttHandover({
+    client: client as unknown as MqttClient, grant: grants.source,
+    runtime: { status: async () => status, respond: vi.fn() },
+    fenceDrainedSource: vi.fn(async () => {}),
+  });
+  try {
+    await vi.waitFor(() => expect(client.publishAsync).toHaveBeenCalled());
+    expect(client.subscribeAsync).toHaveBeenCalledWith(observer.topics[1], { qos: 1 });
+    const [topic, wire] = client.publishAsync.mock.calls[0]!;
+    expect(client.publishAsync).toHaveBeenCalledWith(topic, wire, { qos: 1, retain: true });
+    expect(observer.read(topic, Buffer.from(wire))?.status).toEqual(status);
+    if (gap) {
+      const altered = observeQueuedMqttHandover({ ...grants.approval,
+        inputQos: { source: 0, target: target === 1 ? 0 : 1 } });
+      expect(altered.read(topic, Buffer.from(wire))).toBeUndefined();
+    }
+    expect(peer.completed).toBe(false);
+  } finally { peer.close(); }
+  expect(client.unsubscribeAsync).toHaveBeenCalledWith(observer.topics[1]);
 });
 
 it("accepts completion only for signed, linked terminal receipts and a confirmed empty source", () => {
@@ -91,6 +128,11 @@ it("accepts completion only for signed, linked terminal receipts and a confirmed
   };
   const sourceReceipt = signed("source", source);
   const targetReceipt = signed("target", target);
+  expect(observer.complete(sourceReceipt, signed("target", { ...target,
+    evidence: { ...released, reviewedChecksum: "f".repeat(64) } }))).toBeUndefined();
+  expect(observer.complete(sourceReceipt, signed("target", { ...target,
+    evidence: { ...released, inputBoundaryDigest: "f".repeat(64) } }))).toBeUndefined();
+  expect(observer.complete(sourceReceipt, signed("target", { ...target, inputBoundary: "mqtt-qos0-gap-v1" }))).toBeUndefined();
   expect(observer.complete(sourceReceipt, targetReceipt)).toEqual({ source, target });
   expect(observer.complete(sourceReceipt, Buffer.from("{}"))).toBeUndefined();
   expect(observer.complete(signed("source", { ...source, queues: [{ ...queue, pending: 1 }] }), targetReceipt)).toBeUndefined();

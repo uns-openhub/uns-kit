@@ -292,6 +292,11 @@ function qos0BoundaryDigest(binding: QueuedHandoverBinding, closedAt: number): s
   return retainedStoreDigest({ kind: qos0Gap, binding, closedAt });
 }
 
+export function matchesQueuedHandoverEvidence(binding: QueuedHandoverBinding, proof: QueuedHandoverEvidence): boolean {
+  return matchesBinding(binding, proof) && (!binding.acceptedInputLoss ||
+    (proof.closedAt !== undefined && proof.inputBoundaryDigest === qos0BoundaryDigest(binding, proof.closedAt)));
+}
+
 function fresh(observedAt: number, now: number): boolean {
   return observedAt >= now - FRESH_SAMPLE_MS && observedAt <= now + clockSkewMs;
 }
@@ -441,6 +446,13 @@ export class QueuedHandoverRuntime {
     }
   }
 
+  /** Check the local adapter before replacing an enrolled peer or detaching IPC. */
+  acceptsMqttGrant(binding: QueuedHandoverBinding, role: "source" | "target", qos: 0 | 1): boolean {
+    return this.options.launchId === (role === "source" ? binding.sourceLaunchId : binding.targetLaunchId) &&
+      this.acceptsInputBinding(binding) && (this.boundary === qos0Gap) === (qos === 0) &&
+      this.identity() === (role === "source" ? binding.sourceQueueIdentity : binding.targetQueueIdentity);
+  }
+
   private acceptsInputBinding(binding: QueuedHandoverBinding): boolean {
     if (this.boundary === qos0Gap) return binding.acceptedInputLoss === true;
     if (this.boundary !== "durable-replay-v1") return false;
@@ -578,10 +590,9 @@ export class QueuedHandoverRuntime {
     if (previous) {
       if (
         action === "freeze-source" ||
-        !matchesBinding(binding, previous) ||
+        !matchesQueuedHandoverEvidence(binding, previous) ||
         previous.phase !== priorForAction[action] ||
-        previous.observedAt > this.now + clockSkewMs ||
-        (previous.acceptedInputLoss && previous.inputBoundaryDigest !== qos0BoundaryDigest(binding, previous.closedAt!))
+        previous.observedAt > this.now + clockSkewMs
       )
         throw new Blocked("invalid-evidence");
     }

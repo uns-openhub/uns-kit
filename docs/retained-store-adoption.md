@@ -147,6 +147,43 @@ be lost. The successor suppresses retained replay and still admits live retained
 publications. A frozen source remains closed after MQTT reconnect. Gap evidence
 is specific to this policy and cannot satisfy durable replay.
 
+### Two-queue handover over MQTT
+
+Use `runtime/queued-handover-mqtt.js` for the same peer protocol regardless of
+where the processes run. The host approves the launches, stores and input
+modes, then provisions a separate private grant on each owner. Pass the
+reviewed input modes as the third argument of
+`queuedMqttPublicApproval(binding, publicKeys, { source: 0, target: 1 })` or
+as the second argument of `createQueuedMqttHandoverApproval` in tests.
+The signed status covers the approval digest. Control messages always use
+QoS 1. Existing approvals without input modes mean 1 → 1 only.
+
+| Source → target | Required input proof |
+| --- | --- |
+| 0 → 0 | SDK-managed unsubscribe and subscribe acknowledgements |
+| 0 → 1 | Close the managed input, then open a fresh durable session with a new client ID |
+| 1 → 0 | Close the durable input, then open the managed input. Undelivered broker messages may remain in the retired session |
+| 1 → 1 | Verify the same durable checkpoint and resume the existing broker session |
+
+When either end uses QoS 0, obtain explicit consent for possible input loss
+and set `binding.acceptedInputLoss` to literal `true`. Record the actual
+`closedAt` and `openedAt` in the adapter callbacks. On mixed transitions
+the durable adapter must also opt in with `acceptsMqttQosChange: true`.
+Use `DurableMqttInput.open("fresh")` for 0 → 1, including 1 → 0 → 1.
+Reusing the first session can replay events already handled at QoS 0.
+For 1 → 1 omit the loss flag and use `open(true)` after matching checkpoints.
+
+A target captures while writes are held. The source must confirm all queues
+empty and fence writes before sending its drained receipt. Keep the two
+signed terminal receipts and verify them with `observeQueuedMqttHandover`.
+Only then provision the next source grant at the same private grant path
+by atomic replacement. Use a new operation and key pair, the released
+target's unchanged launch ID and store, and a distinct successor. The
+running target can now become the next source without restarting.
+Provisioning and retiring grants remain the host's responsibility.
+
+### Local launch and recovery
+
 A Controller-launched `UnsProxyProcess` with an SDK publish queue automatically
 reports the queue over launch-bound IPC. A service with one durable managed MQTT
 outbox can call `await owner.enableQueuedHandover({ inputBoundary })` to supply
