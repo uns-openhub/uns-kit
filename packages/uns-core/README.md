@@ -391,6 +391,53 @@ pnpm run typecheck   # type-check sources
 pnpm run build       # emit JS + declarations to dist/
 ```
 
+## Business events v1
+
+Use one stable UNS Table topic per event kind and partition access by area. Keep
+source IDs in columns. A receipt, production step or inspection is one business
+event even if an operator corrects it later.
+
+```ts
+import { prepareBusinessEvent } from "@uns-kit/core";
+import { UnsPacket } from "@uns-kit/core/uns/uns-packet.js";
+
+const event = prepareBusinessEvent({
+  source: "warehouse-a", kind: "receipt", key: ["0007", "2"],
+  occurredAt: new Date("2026-03-01T10:00:00Z"), dataGroup: "receipts",
+  columns: {
+    receipt_id: { type: "string", value: "0007" },
+    line_no: { type: "long", value: 2 },
+    weight: { type: "double", value: 120 },
+  },
+});
+const table = event.table(1, new Date()); // first observation
+const packet = await UnsPacket.unsPacketFromUnsMessage({ table });
+```
+
+- Use stable source, kind and ordered string keys. Keep source identifiers
+  exact. Use lowercase snake_case names of up to 63 characters.
+  Reserve archive metadata names such as `time` and `topic`. Use string, boolean, safe long or
+  finite double values. Use explicit typed null for unknowns.
+- Compare the fingerprint with the latest snapshot per businessId. It includes
+  event time and typed columns, excluding observation time and storage group.
+  Unchanged reads are a no-op. Each change, including a return to a previous
+  value, increments event_revision. Publish a full snapshot on correction.
+- Keep one writer with durable revision state and outbox. Persist both before
+  sending. Retry the same message with QoS 1, retain false. PUBACK confirms
+  broker acceptance only. Never reset revision counters on restart.
+- table.time represents source time. observed_at records detection time in UTC.
+  Multiple events may share a timestamp. Preserve table.eventId for deduplication
+  (business_event_id plus revision). Archive both identity columns with time.
+  Select highest revision per business_event_id before filtering on corrected
+  timestamps. Do not treat a missing row as a deletion.
+- Source adapters own schemas, linkage, read windows and reconciliation.
+  Keep process telemetry separate. A business confirmation need not coincide
+  with a physical sensor event.
+
+Consumers can use `readBusinessEvent(table)` to check the v1 envelope, extract
+the revision and get the application columns separately. Validate the expected
+source, kind, access rights and application fields before using the payload.
+
 ## License
 
 MIT © Aljoša Vister
