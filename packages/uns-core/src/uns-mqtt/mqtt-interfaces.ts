@@ -1,9 +1,12 @@
+import type { ArchivePolicy } from "../uns/archive-policy.js";
 import type { MqttPublishQueueOptions } from "./publish-queue-contract.js";
 import { IClientPublishOptions } from "mqtt";
 
 export interface IMqttParameters {
   /** Opt-in output queue; not a durable MQTT input subscription. */
   publishQueue?: MqttPublishQueueOptions;
+  /** Optional policy for outgoing scalar Data. */
+  archive?: ArchivePolicy;
   mqttSubToTopics?: string | string[];
   username?: string;
   password?: string;

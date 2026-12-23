@@ -1,0 +1,12 @@
+{
+  "uns": {
+    "processName": "demo-meter",
+    "rest": "http://localhost:3200/api",
+    "graphql": "http://localhost:3200/graphql"
+  },
+  "infra": { "host": "localhost" },
+  "output": {
+    "host": "localhost",
+    "archive": { "mode": "onChange", "heartbeatSeconds": 300 }
+  }
+}

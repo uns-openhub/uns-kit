@@ -51,6 +51,11 @@ const apiExamples = path.resolve("dist/runtime/api-examples");
 fs.rmSync(apiExamples, { recursive: true, force: true });
 fs.mkdirSync(apiExamples, { recursive: true });
 fs.copyFileSync(path.resolve("../../examples/README.md"),path.join(apiExamples,"README.md"));
+const archiveExample = path.join(apiExamples, "archive-on-change");
+fs.mkdirSync(archiveExample, { recursive: true });
+for (const file of ["README.md", "config.json.example"]) {
+  fs.copyFileSync(path.resolve("../../examples/archive-on-change", file), path.join(archiveExample, file));
+}
 for (const project of ["service-api/receive-forecast", "data-catalog/production-plan", "virtual-attributes/calculated-temperature", "virtual-attributes/production-forecast"]) {
   fs.mkdirSync(path.join(apiExamples, project), { recursive: true });
   for (const file of ["README.md", "package.json", "config-example.json", "example.mjs"]) {

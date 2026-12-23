@@ -1,4 +1,5 @@
 import type { MqttSubscriptionStatus } from "../uns-mqtt/subscription-readiness.js";
+import type { ArchivePolicy } from "../uns/archive-policy.js";
 import type { MqttPublishQueueOptions } from "../uns-mqtt/publish-queue-contract.js";
 import type { ApplicationHandoverState } from "../runtime/application-handover-state.js";
 import type { HandoverShutdownHooks } from "./handover-shutdown.js";
@@ -132,6 +133,8 @@ export interface IUnsParameters {
   handoverStateContract?: string;
   /** Optional MQTT output persistence; absence keeps issued queue behavior. */
   publishQueue?: MqttPublishQueueOptions;
+  /** Optional policy for outgoing scalar Data. */
+  archive?: ArchivePolicy;
   mqttSubToTopics?: string | string[];
   username?: string;
   password?: string;
@@ -260,6 +263,8 @@ export interface IUnsData {
   [key: string]: unknown;
   time: ISO8601;
   value: ValueType;
+  /** Per-signal override for the output archive policy. */
+  archive?: ArchivePolicy;
   /** Required for an explicit null/clear; ordinary scalar types remain inferred. */
   valueType?: ValueTypeString;
   /** Storage/routing group for consumers such as archivers; not part of the UNS identity path. */
@@ -431,7 +436,7 @@ export interface IUnsPacket {
 }
 
 export interface IUnsPackatParameters {
-
+  archive?: ArchivePolicy;
 }
 
 export interface IUnsMessage {

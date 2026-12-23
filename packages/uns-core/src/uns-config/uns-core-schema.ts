@@ -1,5 +1,6 @@
 // src/uns-config/uns-core-schema.ts
 import { z } from "zod";
+import { archivePolicySchema } from "../uns/archive-policy.js";
 import { mqttPublishQueueSchema } from "../uns-mqtt/publish-queue-contract.js";
 
 import { hostValueSchema } from "./host-placeholders.js";
@@ -107,6 +108,7 @@ export const mqttChannelSchema = z
 
 /** Publishing options belong to output, never to the infra/control or input channel. */
 export const mqttOutputChannelSchema = mqttChannelSchema.extend({
+  archive: archivePolicySchema.optional().describe("Default archive request for scalar Data on this output. Omit to keep existing behaviour. A signal can override it with data.archive."),
   publishQueue: mqttPublishQueueSchema.optional().describe("Opt-in MQTT output persistence; does not persist input subscriptions."),
 }).strict();
 

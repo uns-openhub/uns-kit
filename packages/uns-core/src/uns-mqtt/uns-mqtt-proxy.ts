@@ -1,3 +1,4 @@
+import { archivePolicySchema } from "../uns/archive-policy.js";
 import { MQTT_HANDOVER_STATE_FORMAT, mqttProxyHandoverStateSchema, type MqttProxyHandoverState } from "../runtime/mqtt-handover-state.js";
 import { inputPreviewSchema, type InputQueueCursor } from "../runtime/input-queue-boundary.js";
 import type { QueueObservation } from "../runtime/queued-handover.js";
@@ -186,6 +187,7 @@ export default class UnsMqttProxy extends UnsProxy {
       servername: unsParameters?.servername,
     };
     this.unsParameters = { ...(unsParameters ?? {}) };
+    if (unsParameters?.archive !== undefined) this.unsParameters.archive = archivePolicySchema.parse(unsParameters.archive);
     if (unsParameters?.queuedHandoverQos0Input) {
       if (!unsParameters.managedInput || unsParameters.clean === false || (unsParameters.properties?.sessionExpiryInterval ?? 0) !== 0)
         throw Error("Queued QoS 0 input requires a managed input handler and a clean session without expiry");
@@ -780,7 +782,9 @@ export default class UnsMqttProxy extends UnsProxy {
         if (!this.unsParameters?.allowNullData) throw Error("Publisher must opt into typed null data");
         if (mode !== MessageMode.Raw) throw Error("Null data cannot be differentiated");
       }
-      const packet = await UnsPacket.unsPacketFromUnsMessage(message);
+      const packet = await UnsPacket.unsPacketFromUnsMessage(message, {
+        archive: mode === MessageMode.Raw ? this.unsParameters?.archive : undefined,
+      });
       const singleMsg: InternalMqttMessage = {
         topic,
         asset,

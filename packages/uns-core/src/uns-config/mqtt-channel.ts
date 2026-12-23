@@ -8,6 +8,7 @@ import type {
 /** A config-file MQTT channel before its optional override is merged with infra. */
 export type MqttChannelConfig = Pick<
   IMqttParameters,
+  | "archive"
   | "publishQueue"
   | "username"
   | "password"
@@ -77,6 +78,7 @@ export function resolveMqttChannel(
     }
   }
 
+  if (override?.archive !== undefined) resolved.archive = { ...override.archive };
   // Outbox ownership is output-local, never inherited from infra/control traffic.
   if (override?.publishQueue !== undefined) resolved.publishQueue = cloneChannelValue(override.publishQueue) as IMqttParameters["publishQueue"];
 

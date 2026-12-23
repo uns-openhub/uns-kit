@@ -100,7 +100,13 @@ describe("Zod 4 config contracts", () => {
     expect(props.output.required ?? []).not.toContain("publishQueue");
     expect((props.input.properties as Record<string, JsonSchema>).publishQueue).toBeUndefined();
     expect((props.infra.properties as Record<string, JsonSchema>).publishQueue).toBeUndefined();
-    delete (props.output.properties as Record<string, JsonSchema>).publishQueue;
+    const output = props.output.properties as Record<string, JsonSchema>;
+    expect(output.archive).toBeDefined();
+    expect(props.output.required ?? []).not.toContain("archive");
+    expect((props.input.properties as Record<string, JsonSchema>).archive).toBeUndefined();
+    expect((props.infra.properties as Record<string, JsonSchema>).archive).toBeUndefined();
+    delete output.archive;
+    delete output.publishQueue;
     expect(props.uns.required ?? []).not.toContain("backup");
     delete (props.uns.properties as Record<string, JsonSchema>).backup;
     const handover = (props.uns.properties as Record<string, JsonSchema>).handoverProtocol;

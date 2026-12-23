@@ -1,3 +1,7 @@
+## Archive scalar measurements
+
+[Store changes with periodic confirmations](archive-on-change/README.md) for a live gauge while keeping every event and counter reading.
+
 ## Choose an API
 
 | Consumer | Use | Installed example |

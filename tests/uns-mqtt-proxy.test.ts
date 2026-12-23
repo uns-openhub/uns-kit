@@ -61,6 +61,30 @@ const getLastWorker = (): InstanceType<typeof FakeWorker> => {
 };
 
 describe("UnsMqttProxy publish drain contract", () => {
+  it("sends every live reading with the configured archive request", async () => {
+    const archive = { mode: "onChange", heartbeatSeconds: 300 } as const;
+    const proxy = new UnsMqttProxy("localhost", "meter", "output", { archive });
+    const worker = getLastWorker();
+    try {
+      for (let i = 0; i < 2; i++) {
+        const time = (["2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.500Z"] as const)[i]!;
+        const publication = proxy.publishMqttMessage({
+          topic: "example/site/meter/main/", asset: "", objectType: "", objectId: "",
+          attributes: [{ attribute: "current", data: { time, value: 42 } }],
+        });
+        const sent = () => worker.postedMessages.filter(m => m.command === "enqueue");
+        await vi.waitFor(() => expect(sent()).toHaveLength(i+1));
+        const { id, message } = sent()[i];
+        expect(JSON.parse(message).message.data).toMatchObject({ time, value: 42, archive });
+        worker.emit("message", { command: "enqueueAccepted", id, status: "accepted" });
+        worker.emit("message", { command: "publishResult", id, status: "success" });
+        await publication;
+      }
+    } finally {
+      await proxy.stop({ drain: false });
+    }
+  });
+
   it.each(["configured-inspection", "external-temperature"])("preserves explicit empty identity without a false inference warning for %s", async name => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => logger);
     const proxy = new UnsMqttProxy("localhost", name, "output");

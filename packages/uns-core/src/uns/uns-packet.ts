@@ -1,3 +1,4 @@
+import { archivePolicySchema } from "./archive-policy.js";
 import * as crypto from "crypto";
 import * as zlib from "zlib";
 import logger from '../logger.js';
@@ -313,7 +314,7 @@ export class UnsPacket {
 
   static async unsPacketFromUnsMessage(
     message: IUnsMessage,
-    _unsPackatParameters?: IUnsPackatParameters,
+    parameters?: IUnsPackatParameters,
   ): Promise<IUnsPacket> {
     const table = message.table === undefined
       ? undefined
@@ -340,6 +341,9 @@ export class UnsPacket {
           const valueType = scalarDataValueType(message.data.value, message.data.valueType);
           data = {
             ...message.data,
+            ...(message.data.archive !== undefined
+              ? { archive: archivePolicySchema.parse(message.data.archive) }
+              : parameters?.archive ? { archive: archivePolicySchema.parse(parameters.archive) } : {}),
             valueType
           }
         };
