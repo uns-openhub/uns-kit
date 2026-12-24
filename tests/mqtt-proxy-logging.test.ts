@@ -180,3 +180,46 @@ it("forwards broker ACK readiness, heartbeat and disconnect through the existing
   const count=statuses.length;await vi.advanceTimersByTimeAsync(10000);expect(statuses.length).toBeGreaterThan(count);expect(statuses.at(-1)).toBe(1);
   client.emit("close");expect(statuses.at(-1)).toBe(0);await proxy.stop();vi.useRealTimers();
 });
+
+it("ignores late events from a stopped connection after a successful retry", async () => {
+  const first = new FakeMqttClient();
+  const second = new FakeMqttClient();
+  connectMock.mockReset().mockReturnValueOnce(first).mockReturnValueOnce(second);
+  const proxy = new MqttProxy("127.0.0.1", "retry", { statusTopic: "test/" });
+  const errors = vi.fn();
+  const input = vi.fn();
+  proxy.event.on("error", errors);
+  proxy.event.on("input", input);
+  void proxy.start().catch(() => {});
+  await proxy.stop({ reason: "retry", force: true });
+  const started = proxy.start();
+  second.connected = true;
+  second.emit("connect");
+  await started;
+  try {
+    first.emit("error", new Error("connack timeout"));
+    first.emit("message", "old", Buffer.from("stale"), {});
+    for (const event of ["connect", "offline", "disconnect", "close", "end"]) first.emit(event, {});
+    expect(proxy.isConnected).toBe(true);
+    expect(errors).not.toHaveBeenCalled();
+    expect(input).not.toHaveBeenCalled();
+    second.emit("close");
+    expect(proxy.isConnected).toBe(false);
+    second.emit("connect");
+    expect(proxy.isConnected).toBe(true);
+  } finally {
+    await proxy.stop();
+  }
+});
+
+it("reports TCP and CONNACK times separately when aborting a stalled connection", async () => {
+  const client = new FakeMqttClient();
+  const stream = Object.assign(new EventEmitter(), client.stream);
+  client.stream = stream;
+  connectMock.mockReset().mockReturnValueOnce(client);
+  const proxy = new MqttProxy("127.0.0.1", "timing", { statusTopic: "test/" });
+  void proxy.start().catch(() => {});
+  stream.emit("connect");
+  await proxy.stop({ reason: "retry", force: true });
+  expect(loggerMock.warn).toHaveBeenCalledWith(expect.stringMatching(/before CONNACK elapsedMs=\d+ tcpMs=\d+ connackWaitMs=\d+/));
+});

@@ -35,6 +35,8 @@ export default class MqttProxy {
   private mqttSubToTopics: string | string[];
   private mqttSSL: boolean;
   private mqttClient: MqttClient;
+  private clientEpoch = 0;
+  private pendingTiming?: () => string;
   private startDate: Date;
   private mqttParameters: IMqttParameters;
   private statusUpdateInterval: ReturnType<typeof setInterval>;
@@ -257,6 +259,8 @@ export default class MqttProxy {
   public async start(): Promise<void> {
     logger.debug(`${this.instanceName} - Connecting to MQTT broker...`);
     this.startupSettled = false;
+    const epoch = ++this.clientEpoch;
+    const current = () => epoch === this.clientEpoch;
 
     return new Promise<void>((resolve, reject) => {
       this.startupResolve = resolve;
@@ -307,10 +311,35 @@ export default class MqttProxy {
           this.mqttClient = mqtt.connect(options);
         }
 
-        const onConnect = () => this.handleMqttConnect();
+        // MQTT.js can finish end() before a connecting socket emits its last events.
+        const client = this.mqttClient;
+        let started = performance.now();
+        let tcpAt: number | undefined;
+        const timing = () => {
+          const now = performance.now();
+          const tcp = tcpAt === undefined ? "unknown" : Math.round(tcpAt - started);
+          const connack = tcpAt === undefined ? "unknown" : Math.round(now - tcpAt);
+          return `elapsedMs=${Math.round(now - started)} tcpMs=${tcp} connackWaitMs=${connack}`;
+        };
+        const observeStream = () => {
+          if (!current()) return;
+          const stream = client.stream;
+          stream?.once?.("connect", () => {
+            if (current() && client.stream === stream) tcpAt = performance.now();
+          });
+        };
+        this.pendingTiming = timing;
+        observeStream();
+        const onConnect = () => {
+          if (!current()) return;
+          logger.info(`${this.instanceName} - MQTT CONNACK ${timing()}`);
+          this.pendingTiming = undefined;
+          this.handleMqttConnect();
+        };
 
-        this.mqttClient.on("connect", onConnect);
-        this.mqttClient.on("packetsend", packet => {
+        client.on("connect", onConnect);
+        client.on("packetsend", packet => {
+          if (!current()) return;
           const opening = this.qos0Input?.opening;
           if (opening && packet.cmd === "subscribe" && packet.subscriptions.length === opening.expected.size &&
             packet.subscriptions.every(({ topic, qos }) => opening.expected.has(topic) && qos === 0))
@@ -318,7 +347,8 @@ export default class MqttProxy {
           this.subscriptionReadiness.sent(packet as Parameters<SubscriptionReadiness["sent"]>[0]);
           this.emitSubscriptionReadiness();
         });
-        this.mqttClient.on("packetreceive", packet => {
+        client.on("packetreceive", packet => {
+          if (!current()) return;
           const gate = this.qos0Input;
           const opening = gate?.opening;
           if (gate?.state === "opening" && opening?.messageId !== undefined && packet.cmd === "suback" &&
@@ -331,7 +361,8 @@ export default class MqttProxy {
           this.emitSubscriptionReadiness();
         });
 
-        this.mqttClient.on("message", (topic: string, message: Buffer, packet: mqtt.IPublishPacket) => {
+        client.on("message", (topic: string, message: Buffer, packet: mqtt.IPublishPacket) => {
+          if (!current()) return;
           if (this.qos0Input && (this.qos0Input.state !== "open" || packet.qos !== 0 || (this.qos0Input.suppressRetained && packet.retain))) return;
           try {
             logger.debug(`${this.instanceName} - Message received on topic ${topic}`);
@@ -346,9 +377,12 @@ export default class MqttProxy {
           }
         });
 
-        this.mqttClient.on("error", (error) => {
+        client.on("error", (error) => {
+          if (!current()) return;
           const errorInfo = formatMqttError(error);
-          logger.error(`${this.instanceName} - MQTT client error: ${errorInfo.message}`);
+          const diagnostic = this.pendingTiming ? " " + timing() : "";
+          this.pendingTiming = undefined;
+          logger.error(`${this.instanceName} - MQTT client error: ${errorInfo.message}${diagnostic}`);
           this.isConnected = false;
           this.subscriptionReadiness.connection(false);
           this.emitSubscriptionReadiness();
@@ -359,32 +393,42 @@ export default class MqttProxy {
           reject(error);
         });
 
-        this.mqttClient.on("reconnect", () => {
+        client.on("reconnect", () => {
+          if (!current()) return;
+          started = performance.now();
+          tcpAt = undefined;
+          this.pendingTiming = timing;
+          // MQTT.js emits reconnect just before replacing its stream.
+          queueMicrotask(observeStream);
           logger.debug(`${this.instanceName} - Attempting to reconnect to MQTT broker...`);
         });
 
-        this.mqttClient.on("close", () => {
+        client.on("close", () => {
+          if (!current()) return;
           logger.debug(`${this.instanceName} - MQTT connection closed.`);
           this.isConnected = false;
           this.subscriptionReadiness.connection(false);
           this.emitSubscriptionReadiness();
         });
 
-        this.mqttClient.on("offline", () => {
+        client.on("offline", () => {
+          if (!current()) return;
           logger.debug(`${this.instanceName} - MQTT client is offline.`);
           this.isConnected = false;
           this.subscriptionReadiness.connection(false);
           this.emitSubscriptionReadiness();
         });
 
-        this.mqttClient.on("end", () => {
+        client.on("end", () => {
+          if (!current()) return;
           logger.debug(`${this.instanceName} - MQTT client connection ended.`);
           this.isConnected = false;
           this.subscriptionReadiness.connection(false);
           this.emitSubscriptionReadiness();
         });
 
-        this.mqttClient.on("disconnect", (packet) => {
+        client.on("disconnect", (packet) => {
+          if (!current()) return;
           logger.debug(`${this.instanceName} - MQTT client disconnected. Reason: ${packet?.reasonCode}`);
           this.isConnected = false;
           this.subscriptionReadiness.connection(false);
@@ -498,7 +542,13 @@ export default class MqttProxy {
     }
 
     return new Promise((resolve, reject) => {
+      const stoppedEpoch = ++this.clientEpoch;
+      if (options.reason === "retry" && this.pendingTiming) {
+        logger.warn(`${this.instanceName} - MQTT startup cancelled before CONNACK ${this.pendingTiming()}`);
+      }
+      this.pendingTiming = undefined;
       const resetState = () => {
+        if (stoppedEpoch !== this.clientEpoch) return;
         this.isConnected = false;
         this.subscriptionReadiness.connection(false);
         this.emitSubscriptionReadiness();
