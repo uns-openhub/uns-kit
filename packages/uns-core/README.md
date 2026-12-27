@@ -442,6 +442,86 @@ Consumers can use `readBusinessEvent(table)` to check the v1 envelope, extract
 the revision and get the application columns separately. Validate the expected
 source, kind, access rights and application fields before using the payload.
 
+## Minimal OpenHub schema and service definitions
+
+A new service can start without any preinstalled business definitions.
+OpenHub provides namespace addressing (path, asset, object type, object ID,
+attribute), packet shapes, timestamps, types, units and schema review.
+Specific equipment, products, lifecycle steps, relationships and business
+events belong to the services or the tenant. A solution profile is optional
+for this workflow. Existing platform definitions retain their ownership.
+
+To offer reusable definitions, add an optional `src/service-schema.json`:
+
+```json
+{
+  "contractVersion": "service-schema-contract/v1",
+  "schemaId": "demo.meter",
+  "schemaVersion": "1.0.0",
+  "namespaceTemplates": ["{asset}/meter/main/power"],
+  "definitions": [
+    {
+      "definitionKind": "attribute",
+      "definitionKey": "meter.power",
+      "content": { "description": "Power", "unit": "MW" }
+    }
+  ]
+}
+```
+
+Keep the schema ID and definition keys stable. Increase the schema version
+when definitions change. The schema version is independent of the software
+release. Include the complete set on each revision. Omitted definitions can
+be marked stale. Namespace templates describe intended placement. They do
+not bind live assets or grant access.
+
+`uns-kit pack` validates the declaration and stores the original JSON as a
+checksummed source file. `verifyServicePackage(bytes).serviceSchema` exposes
+the validated declaration if present. No service code runs during packing.
+Keep deployment identities, credentials, scripts and queries out of this file.
+
+At runtime use the same normalized status prefix and instance segment as
+the service's existing metadata. For a TypeScript ESM project enable
+`resolveJsonModule` and include the JSON in the build output.
+
+```ts
+import schema from "./service-schema.json" with { type: "json" };
+import { serviceSchemaOffer } from "@uns-kit/core/runtime/service-schema.js";
+
+const { topic, payload } = serviceSchemaOffer(
+  schema, topicBuilder.getProcessStatusTopic(), instanceName
+);
+// With an authorized, connected MQTT.js client on the internal broker:
+await client.publishAsync(topic, payload, { retain: true, qos: 1 });
+```
+
+The helper builds the instance-bound envelope and SHA-256 digest locally.
+Only the explicit publish call sends data. The Controller checks the topic
+identity and digest. A valid offer is an untrusted proposal requiring review
+and Apply. The digest checks consistency and does not authenticate a sender.
+Packet observations, config validation, and schema adoption are separate.
+
+Limits are 100 definitions, 32 templates, 20 nesting levels in definition
+content and 256 KiB for the complete envelope. Leave room for the runtime
+identity and digest. Canonical keys use lowercase dotted names with hyphens,
+or a quantity/unit pair such as `power/mw` for measurement units.
+
+## Product traceability
+
+Run the offline example from your service root with Node.js 24.
+
+```sh
+node node_modules/@uns-kit/core/dist/runtime/api-examples/product-trace/example.mjs
+```
+
+Import `buildProductTrace` from `@uns-kit/core`. Supply products, event steps,
+confirmed or reviewed transformations and optional output plans for one tenant.
+The helper uses the latest revision per source and business ID. It preserves
+repeat visits and only exposes complete confirmed links in both directions.
+Inspect `pending` for incomplete operations and `outputs(operationId)` for the
+states `planned`, `produced`, `review` and `input-reference`. The adjacent README
+and service-schema.json show how to declare a table and adapt the example.
+
 ## License
 
 MIT © Aljoša Vister

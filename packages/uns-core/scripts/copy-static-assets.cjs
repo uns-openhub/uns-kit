@@ -62,3 +62,9 @@ for (const project of ["service-api/receive-forecast", "data-catalog/production-
     fs.copyFileSync(path.resolve("../../examples", project, file), path.join(apiExamples, project, file));
   }
 }
+
+const traceExample = path.join(apiExamples, "product-trace");
+fs.mkdirSync(traceExample, { recursive: true });
+for (const file of ["README.md", "service-schema.json", "example.mjs"]) {
+  fs.copyFileSync(path.resolve("../../examples/product-trace", file), path.join(traceExample, file));
+}

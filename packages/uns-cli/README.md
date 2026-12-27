@@ -19,6 +19,13 @@ A service route, a Catalog offer and a virtual attribute each need a separate de
 ## Package a TypeScript service without Git
 
 Run `uns-kit pack` in the project directory, or `uns-kit pack ./demo-meter`.
+
+Optional `src/service-schema.json` declares reusable OpenHub definitions using
+`service-schema-contract/v1`. Pack validates it, reports the schema ID and
+definition count, and includes the file in the v1 ZIP manifest. Existing
+projects can omit it. See the `@uns-kit/core` README for the declaration and
+runtime offer example. Packing neither connects to MQTT nor activates a schema.
+
 The CLI reads the project without running its scripts. It creates
 `<name>-<version>.uns.zip` beside package.json and prints its SHA-256 digest.
 Keep that exact ZIP for reinstallation. Bump the version before changing its contents.

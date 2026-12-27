@@ -1,3 +1,4 @@
+import { SERVICE_SCHEMA_FILE, SERVICE_SCHEMA_MAX_BYTES, parseServiceSchema } from "./service-schema.js";
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
 
@@ -79,13 +80,23 @@ export function buildServicePackage(files: ReadonlyMap<string, Buffer>) {
   if (/(?:^|[\s'"])(?:file:|link:|workspace:|git\+|git:\/\/|git@|https?:\/\/[^/\s]+@)/im.test(files.get("pnpm-lock.yaml")!.toString())) {
     throw Error("Use registry dependencies without local paths, Git or credentials.");
   }
+  if (names.has(SERVICE_SCHEMA_FILE) && !sorted.has(SERVICE_SCHEMA_FILE)) throw Error("Use " + SERVICE_SCHEMA_FILE);
+  const schemaFile = sorted.get(SERVICE_SCHEMA_FILE);
+  let serviceSchema;
+  if (schemaFile) {
+    if (schemaFile.length > SERVICE_SCHEMA_MAX_BYTES) throw Error("Service schema exceeds 256 KiB.");
+    let input: unknown;
+    try { input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(schemaFile)); }
+    catch { throw Error("Invalid JSON in " + SERVICE_SCHEMA_FILE); }
+    serviceSchema = parseServiceSchema(input);
+  }
   const manifest = {
     format: "uns-service-package-v1", name: pkg.name as string, version: pkg.version as string,
     files: [...sorted].map(([path, body]) => ({ path, bytes: body.length, sha256: sha256(body) })),
   };
   const bytes = archive(new Map([["manifest.json", Buffer.from(JSON.stringify(manifest) + "\n")], ...sorted]));
   if (bytes.length > SERVICE_ZIP_LIMIT) throw Error("Service package exceeds 2 MiB.");
-  return { bytes, sha256: sha256(bytes), manifest, packageJson: pkg as Record<string, unknown> };
+  return { ...(serviceSchema ? { serviceSchema } : {}), bytes, sha256: sha256(bytes), manifest, packageJson: pkg as Record<string, unknown> };
 }
 
 export function verifyServicePackage(bytes: Buffer) {

@@ -1,0 +1,22 @@
+{
+  "contractVersion": "service-schema-contract/v1",
+  "schemaId": "demo.trace",
+  "schemaVersion": "1.0.0",
+  "namespaceTemplates": ["{line}/production/main/completed"],
+  "definitions": [
+    {
+      "definitionKind": "attribute",
+      "definitionKey": "demo.completed",
+      "content": {
+        "description": "Completed operation with a stable event identifier and revision",
+        "attributeType": "Table",
+        "tableColumns": [
+          { "name": "business_event_id", "valueType": "string" },
+          { "name": "event_revision", "valueType": "long" },
+          { "name": "product_id", "valueType": "string" },
+          { "name": "operation_id", "valueType": "string" }
+        ]
+      }
+    }
+  ]
+}

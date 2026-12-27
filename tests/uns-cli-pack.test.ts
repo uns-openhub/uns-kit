@@ -99,3 +99,19 @@ describe("uns-kit pack", () => {
     expect(() => buildServicePackage(fixture().set("pnpm-lock.yaml",Buffer.from("version: link:../dev")))).toThrow();
   });
 });
+
+it("carries an optional schema in a checksummed v1 source entry", () => {
+  const name = "src/service-schema.json";
+  const schema = { contractVersion: "service-schema-contract/v1", schemaId: "meter", schemaVersion: "1.0.0",
+    definitions: [{ definitionKind: "attribute", definitionKey: "meter.power", content: { unit: "MW" } }] };
+  expect(verifyServicePackage(buildServicePackage(fixture()).bytes).serviceSchema).toBeUndefined();
+  const files = fixture().set(name,Buffer.from(JSON.stringify(schema)));
+  const {bytes} = buildServicePackage(files);
+  const verified = verifyServicePackage(bytes);
+  expect(verified.serviceSchema).toEqual(schema);
+  expect(verified.files.get(name)).toEqual(files.get(name));
+  expect(verified.manifest.format).toBe("uns-service-package-v1");
+  for (const bad of ["{", "{}", JSON.stringify({...schema,service:{}})]) {
+    expect(() => buildServicePackage(fixture().set(name,Buffer.from(bad)))).toThrow();
+  }
+});

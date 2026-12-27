@@ -54,7 +54,7 @@ export async function packService(dir = ".") {
   }
   // Reserve one ZIP entry for the manifest added by the package builder.
   if (files.size >= SERVICE_ZIP_FILES) throw Error("Package exceeds the file limit.");
-  const { bytes, sha256, manifest } = buildServicePackage(files);
+  const { bytes, sha256, manifest, serviceSchema } = buildServicePackage(files);
   const target = path.join(root, manifest.name + "-" + manifest.version + ".uns.zip");
   try {
     await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
@@ -65,5 +65,6 @@ export async function packService(dir = ".") {
       throw Error("Package already exists with different contents. Increase the service version.");
     }
   }
+  if (serviceSchema) console.log("Schema " + serviceSchema.schemaId + " · " + serviceSchema.definitions.length + (serviceSchema.definitions.length === 1 ? " definition" : " definitions"));
   console.log(target + "\n" + files.size + " files, " + bytes.length + " bytes\nSHA-256 " + sha256);
 }

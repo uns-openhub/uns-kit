@@ -53,3 +53,4 @@ export type { MqttPublishQueueOptions, MqttPublishQueueStatus } from "./uns-mqtt
 export { ProcessWork } from "./runtime/process-work.js";
 export { createApplicationHandoverContract, cloneApplicationHandoverState, type ApplicationHandoverState } from "./runtime/application-handover-state.js";
 export * from "./uns/business-event.js";
+export * from "./uns/product-trace.js";

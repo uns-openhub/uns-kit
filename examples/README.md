@@ -56,3 +56,8 @@ and leaves gaps empty. The reader resolves a requested point count into
 a bucket width. Unsupported operations and excessive ranges, counts, or
 serialized sizes fail explicitly. A handler that cannot return complete
 coverage must set `complete: false`. Availability never proves completeness.
+
+## Product traceability and service schema
+
+[Follow a coil through two visits and a split](product-trace/README.md).
+The offline example includes a service schema, a partial transfer, replay and a planned output.
