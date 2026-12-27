@@ -36,11 +36,12 @@ try {
   const copy = path.join(consumer, "api-examples");
   await cp(apiExamples,copy,{recursive:true});
   const trace = path.join(copy, "product-trace");
-  for (const file of ["README.md", "service-schema.json", "example.mjs"]) {
+  for (const file of ["README.md", "service-schema.json", "example.mjs", "details.mjs"]) {
     const expected = await readFile(path.join(root, "examples/product-trace", file));
     if (!expected.equals(await readFile(path.join(trace, file)))) throw Error("Stale product trace example " + file);
   }
   run("node", ["example.mjs"], trace);
+  run("node", ["details.mjs"], trace);
   console.info("Verified installed product trace and service schema example.");
   for (const project of ["service-api/receive-forecast", "data-catalog/production-plan", "virtual-attributes/calculated-temperature", "virtual-attributes/production-forecast"]) {
     for (const file of ["README.md", "package.json", "config-example.json", "example.mjs"]) {

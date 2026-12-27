@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { TraceProduct } from "../uns/product-trace.js";
 import type { ISO8601, IUnsData, IUnsTable } from "../uns/uns-interfaces.js";
 import {
   VIRTUAL_PROTOCOL,
@@ -31,6 +32,19 @@ function resolveWidth(first: number, last: number, points: number) {
 }
 export const virtualQuerySchema = z
   .discriminatedUnion("mode", [
+    z
+      .object({
+        mode: z.literal("product"),
+        issuer: z.string().min(1).max(120),
+        productType: z.string().min(1).max(120),
+        productId: z
+          .string()
+          .min(1)
+          .max(256)
+          .regex(/^[^\x00-\x1f\x7f]+$/)
+          .refine((v) => v.trim() === v),
+      })
+      .strict(),
     z.object({ mode: z.literal("latest"), at: instant }).strict(),
     z.object({ mode: z.literal("range"), ...windowFields, limit: positive }).strict(),
     z
@@ -67,6 +81,14 @@ export type VirtualRequest = z.infer<typeof virtualRequestSchema>;
 export function virtualRequest(definition: VirtualDefinition, input: unknown): VirtualRequest {
   return { protocol: 1, topic: definition.topic, definitionDigest: virtualDigest(definition), query: validateVirtualQuery(definition, input) };
 }
+/** Build a single authorized product lookup without forwarding external aliases or extra trace fields. */
+export function virtualProductRequest(
+  definition: VirtualDefinition,
+  product: Pick<TraceProduct, "issuer" | "productType" | "productId">,
+): VirtualRequest {
+  const { issuer, productType, productId } = product;
+  return virtualRequest(definition, { mode: "product", issuer, productType, productId });
+}
 export type VirtualRow = IUnsData | IUnsTable;
 export type VirtualSample = { time: ISO8601; value: number | null; uom?: string; min?: number | null; max?: number | null };
 export type VirtualResult = { complete: true; rows: VirtualRow[] | VirtualSample[] };
@@ -95,7 +117,7 @@ function field(definition: VirtualDefinition, q: Extract<VirtualQuery, { mode: "
 }
 
 const floor = (ms: number, width: number) => Math.floor(ms / width) * width;
-function end(q: Exclude<VirtualQuery, { mode: "latest" }>) {
+function end(q: Exclude<VirtualQuery, { mode: "latest" | "product" }>) {
   return Date.parse(q.to) - (q.toExclusive ? 1 : 0);
 }
 export function validateVirtualQuery(d: VirtualDefinition, input: unknown): VirtualQuery {
@@ -103,6 +125,12 @@ export function validateVirtualQuery(d: VirtualDefinition, input: unknown): Virt
   if (!result.success) fail("request_invalid");
   const q = result.data;
   const { reads, limits } = d.operation;
+  const product = d.operation.shape === "Table" ? d.operation.product : undefined;
+  if (q.mode === "product") {
+    if (!product || product.issuer !== q.issuer || product.productType !== q.productType) fail("product_unsupported");
+    return q;
+  }
+  if (product) fail("product_required");
   if (q.mode === "latest") {
     if (!reads.latest) fail("latest_unsupported");
     return q;
@@ -185,10 +213,11 @@ function checked(d: VirtualDefinition, q: VirtualQuery, input: unknown, sampled:
   const result = readObject(input, ["complete", "rows"]);
   if (result.complete === false) fail("incomplete", 422);
   if (result.complete !== true || !Array.isArray(result.rows)) invalid();
-  const limit = q.mode === "latest" ? 1 : q.mode === "range" ? q.limit : d.operation.limits.maxRows;
+  const single = q.mode === "product" || q.mode === "latest";
+  const limit = single ? 1 : q.mode === "range" ? q.limit : d.operation.limits.maxRows;
   if (result.rows.length > limit) fail("row_limit", 413);
-  const max = q.mode === "latest" ? Date.parse(q.at) : end(q);
-  const min = q.mode === "latest" ? -Infinity : sampled && q.mode === "sample" ? floor(Date.parse(q.from), q.bucketMs) : Date.parse(q.from);
+  const max = q.mode === "product" ? Infinity : q.mode === "latest" ? Date.parse(q.at) : end(q);
+  const min = single ? -Infinity : sampled && q.mode === "sample" ? floor(Date.parse(q.from), q.bucketMs) : Date.parse(q.from);
   const selected = sampled && q.mode === "sample" ? field(d, q) : undefined;
   let previous = -Infinity;
   let bytes = Buffer.byteLength('{"complete":true,"rows":[]}');
@@ -198,7 +227,10 @@ function checked(d: VirtualDefinition, q: VirtualQuery, input: unknown, sampled:
     const ms = Date.parse(row.time);
     if (!Number.isFinite(ms) || new Date(ms).toISOString() !== row.time || ms < min || ms > max || ms <= previous) invalid();
     if (sampled && q.mode === "sample") checkSample(q, row, ms, selected?.uom);
-    else checkRow(d, row);
+    else {
+      checkRow(d, row);
+      if (q.mode === "product" && (entry as IUnsTable).columns.productId?.value !== q.productId) invalid();
+    }
     bytes += Buffer.byteLength(JSON.stringify(row)) + (previous === -Infinity ? 0 : 1);
     if (bytes > d.operation.limits.maxBytes) fail("byte_limit", 413);
     previous = ms;

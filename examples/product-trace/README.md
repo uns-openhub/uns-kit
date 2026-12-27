@@ -19,3 +19,30 @@ The example uses fictional data and opens no network connections.
    and outputs to compare the plan with observed production. Rebuild the projection
    after corrections with current manifests and plans. Persistence, authorization
    and fetching measurements for a visit remain the caller's responsibility.
+
+## Read the current order for a selected product
+
+Run `node details.mjs` offline with `@uns-kit/core` 3.0.76 or later.
+The example uses a fictional split into 16 coils on three orders. Each coil
+has its own order. Keep leading zeros when reading both product and line IDs.
+
+Declare `manifest` in `unsDatahub.serviceAccess.virtualAttributes` and
+`configuration` in the instance's `virtualAttributes`. Register the handlers
+with `await api.registerVirtualAttributes({ manifest, configuration, handlers })`.
+One Table topic covers an issuer and product type. The required legacy limit
+`maxRangeMs` is unused. Product lookups reject latest, range and sample.
+Upgrade strict manifest readers and the authorizing host before enabling this
+capability. Existing time series do not need a new declaration.
+
+The host must check tenant, product access and the fields allowed for the caller
+before delegating the exact request. Use separate reviewed topics for sensitive
+fields such as customer names. The SDK validates the request and response,
+while permission decisions belong to the host. Publish only definitions and
+availability over MQTT. Do not retain product rows or send them in metadata.
+
+Use the selected TraceProduct with `virtualProductRequest`. Resolve its ID
+within the declared issuer and product type. Bind database parameters and
+return the matched record's own ID. Use UTC read time for `time`. This is a
+current snapshot, even for an old operation. Return zero rows for no record,
+a null cell for a missing field, and an error for ambiguity or outages.
+Keep the archived path available independently of this lookup.

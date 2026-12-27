@@ -63,10 +63,32 @@ const base = {
 const operation = z
   .discriminatedUnion("shape", [
     z.object({ ...base, shape: z.literal("Data"), valueType: z.enum(["number", "string"]), uom: unit.optional() }).strict(),
-    z.object({ ...base, shape: z.literal("Table"), columns: z.record(columnKey, column) }).strict(),
+    z
+      .object({
+        ...base,
+        shape: z.literal("Table"),
+        product: z.object({ issuer: id, productType: id }).strict().optional(),
+        columns: z.record(columnKey, column),
+      })
+      .strict(),
   ])
   .superRefine((item, ctx) => {
     const { latest, range, aggregates } = item.reads;
+    if (item.shape === "Table" && item.product) {
+      // One current snapshot. Never permit unkeyed reads or a time series fallback.
+      if (
+        latest ||
+        range ||
+        aggregates.length ||
+        item.expectedIntervalMs !== undefined ||
+        item.limits.maxRows !== 1 ||
+        item.columns.productId?.type !== "string" ||
+        item.columns.productId.uom !== undefined ||
+        Object.keys(item.columns).length > 64
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid virtual product lookup" });
+      return;
+    }
     const fields = item.shape === "Table" ? Object.values(item.columns) : [];
     const numeric = item.shape === "Data" ? item.valueType === "number" : fields.some((c) => c.type !== "boolean" && c.type !== "string");
     if (
