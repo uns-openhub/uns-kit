@@ -46,3 +46,28 @@ return the matched record's own ID. Use UTC read time for `time`. This is a
 current snapshot, even for an old operation. Return zero rows for no record,
 a null cell for a missing field, and an error for ambiguity or outages.
 Keep the archived path available independently of this lookup.
+
+## Archive a visit, split or assembly
+
+Run `node assembly.mjs` offline with `@uns-kit/core` 3.0.77 or later. The motor and housing share number 001.
+The product type distinguishes them. Pump 008 has two inputs. The planned pump
+009 has no physical link. The correction replaces motor 001 with motor 002.
+
+1. Register one Table attribute ending in `/trace-step` anywhere below your
+   asset, e.g. `demo/factory/bench/production/main/trace-step`. Keep one
+   issuer and one event format per topic. Use a separate table group for
+   this format. Archive each revision with the business event ID and revision
+   (or eventId), never with the timestamp alone.
+2. Use `prepareTraceEvent` once per participant. Keep the operation ID unique
+   within the source. Keep its time, topic, asset and participant slots stable.
+   Use the same occurrence time for all participants. Supply a sequence local
+   to each product. Give repeat visits separate operations. A visit needs no counts.
+3. For a transformation, give every input and output the total confirmed input and
+   output counts. Split unrelated transformations into separate operations.
+   Plans use `planned` and do not count as visits or links. Missing or disagreeing
+   evidence suppresses links. Persist revision numbers and the outbox atomically.
+   Reuse a slot and increment its revision when correcting a participant.
+4. For current details use the same source as issuer and the same productType in
+   the virtual Table declaration. Give each separately authorized group its own
+   topic. The system UI renders its description, field descriptions and units.
+   History also works without a details service.

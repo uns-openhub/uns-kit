@@ -1,20 +1,72 @@
 {
   "contractVersion": "service-schema-contract/v1",
   "schemaId": "demo.trace",
-  "schemaVersion": "1.0.0",
-  "namespaceTemplates": ["{line}/production/main/completed"],
+  "schemaVersion": "1.1.0",
+  "namespaceTemplates": ["{line}/production/main/trace-step"],
   "definitions": [
     {
       "definitionKind": "attribute",
-      "definitionKey": "demo.completed",
+      "definitionKey": "demo.trace-step",
       "content": {
-        "description": "Completed operation with a stable event identifier and revision",
+        "description": "One visit, input, output or planned participant in a production operation",
         "attributeType": "Table",
         "tableColumns": [
-          { "name": "business_event_id", "valueType": "string" },
-          { "name": "event_revision", "valueType": "long" },
-          { "name": "product_id", "valueType": "string" },
-          { "name": "operation_id", "valueType": "string" }
+          {
+            "name": "event_schema",
+            "valueType": "long"
+          },
+          {
+            "name": "event_source",
+            "valueType": "string"
+          },
+          {
+            "name": "event_kind",
+            "valueType": "string"
+          },
+          {
+            "name": "business_event_id",
+            "valueType": "string"
+          },
+          {
+            "name": "event_revision",
+            "valueType": "long"
+          },
+          {
+            "name": "observed_at",
+            "valueType": "string"
+          },
+          {
+            "name": "asset_ref",
+            "valueType": "string"
+          },
+          {
+            "name": "operation_id",
+            "valueType": "string"
+          },
+          {
+            "name": "product_type",
+            "valueType": "string"
+          },
+          {
+            "name": "product_id",
+            "valueType": "string"
+          },
+          {
+            "name": "step_no",
+            "valueType": "long"
+          },
+          {
+            "name": "participation",
+            "valueType": "string"
+          },
+          {
+            "name": "expected_input_count",
+            "valueType": "long"
+          },
+          {
+            "name": "expected_output_count",
+            "valueType": "long"
+          }
         ]
       }
     }
