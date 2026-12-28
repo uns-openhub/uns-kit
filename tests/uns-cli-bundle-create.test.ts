@@ -36,6 +36,8 @@ describe("uns-kit create --bundle", () => {
     expect(JSON.parse(await readFile(path.join(target, "config.json"), "utf8"))).not.toHaveProperty("devops");
     expect(await readFile(path.join(target, "service.bundle.json"), "utf8")).toBe(await readFile(bundlePath, "utf8"));
     expect(await readFile(path.join(target, "SERVICE_SPEC.md"), "utf8")).toContain("Criterion 1");
+    expect(await readFile(path.join(target, "AGENTS.md"), "utf8")).toContain("describeInstance(active, project)");
+    expect(await readFile(path.join(target, "CLAUDE.md"), "utf8")).toContain("@AGENTS.md");
     expect(await readFile(path.join(target, "AGENTS.md"), "utf8")).toContain("Guardrail 1");
   });
 

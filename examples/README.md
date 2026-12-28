@@ -62,3 +62,7 @@ coverage must set `complete: false`. Availability never proves completeness.
 
 [Follow a coil through two visits and a split](product-trace/README.md).
 The offline example includes a service schema, a partial transfer, replay and a planned output.
+
+## Configuration-specific service metadata
+
+[Instance descriptions](instance-description/README.md) shows how to publish a public summary and endpoints per instance.

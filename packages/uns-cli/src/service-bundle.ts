@@ -179,6 +179,13 @@ export function generateAgentsMarkdown(bundle: ServiceBundle): string {
       ["Template", bundle.scaffold.template],
     ]),
     "",
+    ...(bundle.scaffold.stack === "ts" ? [
+      "## Instance descriptions (Codex and Claude)",
+      "- With @uns-kit/core >=3.0.78 keep description stable. Build instanceDescription with describeInstance(active, project) and publish both via the same UnsProxyProcess.publishServiceMetadata call after startup and each successful configuration change.",
+      "- Project only public counts, modes, labels and approved UNS paths into summary, inputs, outputs and dependencies. Keep capabilities on service metadata. Never include credentials, references, host addresses, raw config, customer values or logs. Describe intent, not observed health.",
+      "- Test two different configurations, invalid updates and retained MQTT output on loopback. Keep the previous description on rejected changes. See UNS Kit examples/instance-description.",
+      "",
+    ] : []),
     "## Bundle Source",
     "",
     "- Read `service.bundle.json` first when planning or generating service-specific code; it is the project source of truth.",

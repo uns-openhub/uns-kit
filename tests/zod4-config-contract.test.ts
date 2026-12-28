@@ -107,6 +107,10 @@ describe("Zod 4 config contracts", () => {
     expect((props.infra.properties as Record<string, JsonSchema>).archive).toBeUndefined();
     delete output.archive;
     delete output.publishQueue;
+    const settings = props.uns.properties as Record<string, JsonSchema>;
+    expect(settings.instanceDescription).toMatchObject({ type: "string", minLength: 1, maxLength: 500 });
+    expect(props.uns.required ?? []).not.toContain("instanceDescription");
+    delete settings.instanceDescription;
     expect(props.uns.required ?? []).not.toContain("backup");
     delete (props.uns.properties as Record<string, JsonSchema>).backup;
     const handover = (props.uns.properties as Record<string, JsonSchema>).handoverProtocol;

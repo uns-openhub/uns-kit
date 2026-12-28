@@ -525,3 +525,7 @@ and service-schema.json show how to declare a table and adapt the example.
 ## License
 
 MIT © Aljoša Vister
+
+## Configuration-specific service metadata
+
+[Instance descriptions](../../examples/instance-description/README.md) shows how to publish a public summary and endpoints per instance.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { MqttTopicBuilder } from "../packages/uns-core/src/uns-mqtt/mqtt-topic-builder.ts";
-import { buildUnsServiceMetadata } from "../packages/uns-core/src/uns/service-metadata.ts";
+import { buildUnsServiceMetadata, describeInstance, type InstanceDescription } from "../packages/uns-core/src/uns/service-metadata.ts";
 
 describe("service metadata", () => {
   const fixtures = JSON.parse(readFileSync(new URL("./fixtures/service-metadata-v1.json", import.meta.url), "utf8"));
@@ -85,5 +85,37 @@ describe("service metadata", () => {
         },
       }),
     ).toThrow("serviceId");
+  });
+});
+
+describe("public instance description", () => {
+  const publish = (instanceDescription: unknown) => buildUnsServiceMetadata({
+    processName: "report", processId: "run", metadata: {
+      serviceId: "report", kind: "service", description: "Reports",
+      instanceDescription: instanceDescription as InstanceDescription,
+    },
+  });
+  it("projects active settings without copying the input or stale endpoints", () => {
+    const make = (daily: boolean) => describeInstance({ daily, password: "private-marker" }, cfg => ({
+      summary: cfg.daily ? " Daily " : "Manual",
+      ...(cfg.daily ? { outputs: [{ type: "file", name: "Report" }] } : {}),
+    }));
+    const first = publish(make(true));
+    expect(first.description).toBe("Reports");
+    expect(first.instanceDescription?.summary).toBe("Daily");
+    expect(JSON.stringify(first)).not.toContain("private-marker");
+    expect(publish(make(false)).instanceDescription).toEqual({ summary: "Manual" });
+    expect(publish(undefined)).not.toHaveProperty("instanceDescription");
+  });
+  it("also validates direct callers without exposing rejected values", () => {
+    for (const invalid of [
+      null, { summary: " " }, { summary: "x".repeat(501) },
+      { summary: "ok", config: {} }, { summary: "mqtt://private-marker" },
+      { summary: "ok", inputs: [{ type: "mqtt", name: "Input", password: "private-marker" }] },
+      { summary: "ok", outputs: [{ type: "uns", name: "x", path: "a/#" }] },
+      { summary: "ok", dependencies: Array(17).fill("a") },
+    ]) expect(() => publish(invalid)).toThrow(/^Invalid public instance description\.$/);
+    expect(() => describeInstance({}, () => { throw Error("private-marker"); }))
+      .toThrow(/^Invalid public instance description\.$/);
   });
 });

@@ -494,6 +494,9 @@ async function writeServiceBundleArtifacts(targetDir: string, bundle: ServiceBun
   await writeFile(path.join(targetDir, "service.bundle.json"), rawBundle, "utf8");
   await writeFile(path.join(targetDir, "SERVICE_SPEC.md"), generateServiceSpecMarkdown(bundle), "utf8");
   await writeFile(path.join(targetDir, "AGENTS.md"), generateAgentsMarkdown(bundle), "utf8");
+  // Claude Code imports the same instructions. Preserve operator-owned guidance.
+  await writeFile(path.join(targetDir, "CLAUDE.md"), "@AGENTS.md\n", { flag: "wx" })
+    .catch((error: NodeJS.ErrnoException) => { if (error.code !== "EEXIST") throw error; });
 }
 
 function initializedGitNextSteps(initializedGit: boolean, runCommand: string): string[] {

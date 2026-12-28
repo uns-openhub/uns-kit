@@ -202,6 +202,12 @@
               "minLength": 1,
               "description": "Process name used in MQTT topics and logs."
             },
+            "instanceDescription": {
+              "description": "Public description of this instance's role, inputs and outputs for operators and MCP. Use plain text without credentials or secret references.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
             "handover": {
               "default": true,
               "type": "boolean"

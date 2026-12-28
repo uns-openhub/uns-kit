@@ -12,6 +12,8 @@ export interface ProjectAppConfig {
         instanceMode?: "wait" | "force" | "handover";
         /** Process name used in MQTT topics and logs. */
         processName: string;
+        /** Public description of this instance's role, inputs and outputs for operators and MCP. Use plain text without credentials or secret references. */
+        instanceDescription?: string | undefined;
         handover?: boolean;
         /** Opt-in controller-correlated MQTT handover protocol. */
         handoverProtocol?: ("correlated-v1" | "correlated-v2") | undefined;

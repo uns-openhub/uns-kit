@@ -1,3 +1,5 @@
+import { describeInstance, type InstanceDescription } from "./instance-description.js";
+export * from "./instance-description.js";
 import { PACKAGE_INFO } from "./process-config.js";
 
 export type UnsServiceKind = "core" | "addon" | "capability" | "service";
@@ -22,6 +24,7 @@ export interface UnsServiceMetadataInput {
   addonId?: string;
   label?: string;
   description?: string;
+  instanceDescription?: InstanceDescription;
   capabilities?: string[];
   apiRoutes?: UnsServiceApiRouteMetadata[];
   healthPath?: string;
@@ -39,6 +42,7 @@ export interface UnsServiceMetadata {
   addonId?: string;
   label?: string;
   description?: string;
+  instanceDescription?: InstanceDescription;
   packageName: string;
   packageVersion: string;
   processName: string;
@@ -105,6 +109,9 @@ export function buildUnsServiceMetadata(input: {
     addonId: cleanOptionalString(input.metadata.addonId),
     label: cleanOptionalString(input.metadata.label),
     description: cleanOptionalString(input.metadata.description),
+    ...(input.metadata.instanceDescription !== undefined
+      ? { instanceDescription: describeInstance(input.metadata.instanceDescription, value => value) }
+      : {}),
     packageName,
     packageVersion,
     processName: input.processName,

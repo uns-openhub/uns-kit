@@ -123,6 +123,8 @@ export const unsCoreSchema = z
         password: secretValueSchema.optional().describe("Password or secret value paired with the UNS email."),
         instanceMode: z.enum(["wait", "force", "handover"]).default("wait"),
         processName: z.string().min(1).describe("Process name used in MQTT topics and logs."),
+        instanceDescription: z.string().trim().min(1).max(500).optional()
+          .describe("Public description of this instance's role, inputs and outputs for operators and MCP. Use plain text without credentials or secret references."),
         handover: z.boolean().default(true),
         handoverProtocol: z.enum(["correlated-v1", "correlated-v2"]).optional().describe("Opt-in controller-correlated MQTT handover protocol."),
         supervisor: supervisorSchema.optional(),
