@@ -108,7 +108,7 @@ export const mqttChannelSchema = z
 
 /** Publishing options belong to output, never to the infra/control or input channel. */
 export const mqttOutputChannelSchema = mqttChannelSchema.extend({
-  archive: archivePolicySchema.optional().describe("Default archive request for scalar Data on this output. Omit to keep existing behaviour. A signal can override it with data.archive."),
+  archive: archivePolicySchema.optional().describe("Storage request for raw Data and Table telemetry. Override with data.archive or table.archive. Use always for events and exact sampling."),
   publishQueue: mqttPublishQueueSchema.optional().describe("Opt-in MQTT output persistence; does not persist input subscriptions."),
 }).strict();
 

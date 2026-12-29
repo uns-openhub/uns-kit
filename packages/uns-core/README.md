@@ -4,9 +4,9 @@ Core utilities and runtime building blocks for Unified Namespace (UNS) applicati
 
 Note: Apps built with uns-kit are intended to be managed by the **UNS OpenHub controller**.
 
-## Archive changes to a gauge
+## Archive changes to a gauge or telemetry row
 
-For raw scalar Data on the MQTT output, set `output.archive` to `{ "mode": "onChange", "heartbeatSeconds": 300 }`. Use a trusted Archiver route in `publisher` mode to honor this request. Find a complete example and per-signal overrides in `dist/runtime/api-examples/archive-on-change/`. The default keeps every reading.
+For raw Data and Table telemetry on the MQTT output, set `output.archive` to `{ "mode": "onChange", "heartbeatSeconds": 300 }`. For Data, set the trusted Archiver route to `publisher`. For Table, explicitly set `archive.mode` to `publisher` on a named `append` group in a compatible Archiver. Find a complete example and per-signal overrides in `dist/runtime/api-examples/archive-on-change/`. The default keeps every reading.
 
 ## Choose an API
 

@@ -11,6 +11,6 @@ export const archivePolicySchema = z.discriminatedUnion("mode", [
       "Write the first actual sample at or after this many seconds since the last write (1 to 86400). No data is invented during outages.",
     ),
   }),
-]).describe("Optional storage policy for scalar point measurements. Does not reduce MQTT traffic. Requires Archiver support.");
+]).describe("Optional storage policy for scalar readings and telemetry rows. Does not reduce MQTT traffic. Requires Archiver support.");
 
 export type ArchivePolicy = z.infer<typeof archivePolicySchema>;

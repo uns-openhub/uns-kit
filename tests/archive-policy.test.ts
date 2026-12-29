@@ -36,3 +36,16 @@ it("accepts the documented output in a complete configuration", () => {
   const example = new URL("../examples/archive-on-change/config.json.example", import.meta.url);
   expect(unsCoreSchema.parse(JSON.parse(readFileSync(example, "utf8"))).output?.archive).toEqual(archive);
 });
+
+it("validates table overrides, inherits the output policy and round-trips the whole row", async () => {
+  const table = { time: data.time, columns: { speed: { type: "double", value: 12 } } } as const;
+  const packet = await UnsPacket.unsPacketFromUnsMessage({ table }, { archive });
+  expect(UnsPacket.parseMqttPacket(JSON.stringify(packet))?.message.table).toEqual({ ...table, archive });
+  expect(table).not.toHaveProperty("archive");
+  expect((await UnsPacket.unsPacketFromUnsMessage({ table })).message.table).toEqual(table);
+  const override = { ...table, archive: { mode: "always" } as const };
+  expect((await UnsPacket.unsPacketFromUnsMessage({ table: override }, { archive })).message.table).toEqual(override);
+  await expect(UnsPacket.unsPacketFromUnsMessage({ table: {
+    ...table, archive: { ...archive, heartbeatSeconds: 0 },
+  } })).rejects.toThrow();
+});

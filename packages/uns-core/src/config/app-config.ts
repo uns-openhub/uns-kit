@@ -127,7 +127,7 @@ export interface ProjectAppConfig {
         cert?: string | undefined;
         key?: string | undefined;
         servername?: string | undefined;
-        /** Default archive request for scalar Data on this output. Omit to keep existing behaviour. A signal can override it with data.archive. */
+        /** Storage request for raw Data and Table telemetry. Override with data.archive or table.archive. Use always for events and exact sampling. */
         archive?: ({
             /** Store every sample, including unchanged values. */
             mode: "always";

@@ -1,6 +1,6 @@
 ## Archive scalar measurements
 
-[Store changes with periodic confirmations](archive-on-change/README.md) for a live gauge while keeping every event and counter reading.
+[Store changes with periodic confirmations](archive-on-change/README.md) for a live gauge or telemetry table while keeping every event and counter reading.
 
 ## Choose an API
 

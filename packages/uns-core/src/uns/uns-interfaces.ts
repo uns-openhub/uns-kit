@@ -133,7 +133,7 @@ export interface IUnsParameters {
   handoverStateContract?: string;
   /** Optional MQTT output persistence; absence keeps issued queue behavior. */
   publishQueue?: MqttPublishQueueOptions;
-  /** Optional policy for outgoing scalar Data. */
+  /** Optional policy for outgoing raw Data and Table telemetry. */
   archive?: ArchivePolicy;
   mqttSubToTopics?: string | string[];
   username?: string;
@@ -291,6 +291,8 @@ export interface IUnsTableColumn {
 export type IUnsTableColumns = Record<string, IUnsTableColumn>;
 
 export interface IUnsTable {
+  /** Storage request for the entire telemetry row, overriding output.archive. */
+  archive?: ArchivePolicy;
   time: ISO8601;
   /** Storage/routing group for consumers such as archivers; not part of the UNS identity path. */
   dataGroup?: string;

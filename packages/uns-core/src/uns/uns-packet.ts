@@ -320,6 +320,11 @@ export class UnsPacket {
       ? undefined
       : normalizeTable(message.table, "outbound");
 
+    if (table) {
+      const policy = table.archive === undefined ? parameters?.archive : table.archive;
+      if (policy !== undefined) table.archive = archivePolicySchema.parse(policy);
+    }
+
     // Validate the packet in message
     if (UnsPacket.validateMessageComponents(message.data, table)) {
 
